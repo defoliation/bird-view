@@ -3,6 +3,177 @@ const el=id=>document.getElementById(id);
 let mode='',lastFrame=0,pending=false,login='',active=false,notice='',lastMode='',timer;
 let hideMonitor=false, loadingImage=null, loadTimer, staleTimer, pollId=0;
 const frameTTL=3000;
+let camera='main',devices=[],fleetStamp='',editAction='',aiTurn=0,aiPending=false,aiView=null;
+const scoped=path=>camera==='main'?path:path+(path.includes('?')?'&':'?')+'camera='+camera;
+const isAI=()=>location.hash==='#ai';
+const selected=()=>devices.find(d=>d.id===camera);
+const nameOf=id=>devices.find(d=>d.id===id)?.name||'当前摄像头';
+function node(tag,text){
+  const child=document.createElement(tag);
+  if(text!==undefined)child.textContent=text;
+  return child;
+}
+function renderDevices(rows){
+  devices=rows;
+  const stamp=camera+JSON.stringify(rows);
+  if(fleetStamp===stamp)return;
+  fleetStamp=stamp;
+  const list=el('cameraList'),removed=el('removedList');
+  list.replaceChildren();removed.replaceChildren();
+  let count=0,on=0;
+  for(const d of rows){
+    const b=node('button');
+    b.type='button';
+    if(d.archived){
+      b.textContent='恢复';
+      b.onclick=()=>changeDevice('restore',d.id);
+      const row=node('div');row.className='row';row.append(node('span',d.name),b);
+      removed.append(row);
+      continue;
+    }
+    ++count;
+    if(d.mode==='start')++on;
+    b.className='device'+(d.error?' failed':d.mode==='start'?' running':'');
+    b.setAttribute('aria-pressed',String(d.id===camera));
+    b.append(node('i'),node('span',d.name),node('small',d.error?'连接异常':d.recording?'录像中':d.mode==='idle'&&d.saved?'已配置':labels[d.mode]));
+    b.onclick=()=>{if(d.id!==camera)switchDevice(d.id)};
+    list.append(b);
+  }
+  el('removedDevices').hidden=!rows.some(d=>d.archived);
+  el('fleetCount').lastElementChild.textContent=on+' / '+count+' 台监测中';
+  el('fleetCount').classList.toggle('on',on>0);
+  el('selectedName').textContent=nameOf(camera);
+  el('aiCamera').textContent=nameOf(camera)+' · 鸟种鉴定';
+  el('archive').title='查看「'+nameOf(camera)+'」的鸟类档案';
+  el('archive').href=camera==='main'?'/journal':'/c/'+camera+'/journal/';
+  el('removeCamera').hidden=camera==='main';
+}
+async function refreshDevices(){
+  if(!active||pending)return;
+  const current=camera;
+  try{
+    const data=await request('/api/cameras');
+    if(current!==camera||pending)return;
+    renderDevices(data.cameras);
+    if(el("fleetError").textContent.includes("正在重试"))el("fleetError").textContent="";
+    if(!selected()||selected().archived)await switchDevice('main');
+  }catch{el('fleetError').textContent='设备列表暂时不可用，正在重试。'}
+}
+function editDevice(action){
+  if(pending||aiPending)return;
+  editAction=action;
+  el('deviceTitle').textContent=action==='add'?'添加摄像头':'重命名摄像头';
+  el('deviceName').value=action==='add'?'':nameOf(camera);
+  el('deviceError').textContent='';
+  el('editDevice').showModal();el('deviceName').focus();
+}
+async function changeDevice(action,key,name){
+  if(pending||aiPending)return;
+  if(action==='remove'&&!confirm('移除「'+nameOf(key)+'」？设置和录像会保留，可在已移除列表中恢复。'))return;
+  pending=true;++pollId;
+  el('fleetError').textContent='';
+  try{
+    const result=await request('/api/cameras',{action,camera:key,name});
+    if(el('editDevice').open)el('editDevice').close();
+    renderDevices(result.cameras);
+    pending=false;
+    if(action!=='rename'){
+      if(isAI())location.hash='cameras';
+      await switchDevice(result.id);
+    }
+  }catch(err){el(el('editDevice').open?'deviceError':'fleetError').textContent=err.message;}
+  finally{pending=false;refresh();}
+}
+function loadConfig(saved){
+  el('config').reset();
+  el('password').value='';
+  el('autostart').checked=false;
+  for(const key of ['host','port','user','path','level'])if(key in saved)el(key).value=saved[key];
+  for(const key of ['light','autostart'])if(key in saved)el(key).checked=saved[key];
+  brightness();
+}
+async function switchDevice(id){
+  if(pending||aiPending||!devices.some(d=>d.id===id&&!d.archived))return;
+  pending=true;clearTimeout(timer);++pollId;++aiTurn;
+  el('connection').disabled=true;
+  for(const id of ['save','test','preview','start','forget','removeCamera'])el(id).disabled=true;
+  clearImage();camera=id;notice='';mode=lastMode='';hideMonitor=false;
+  renderDevices(devices);
+  loadConfig({});
+  el('fleetError').textContent='';
+  el('message').textContent='正在切换摄像头…';
+  try{loadConfig(await request(scoped('/api/settings')));}
+  catch(err){el('fleetError').textContent=err.message;}
+  finally{pending=false;showPage();}
+}
+function showPage(){
+  if(!active)return;
+  const ai=isAI();
+  el('cameraPage').hidden=ai;el('aiPage').hidden=!ai;
+  for(const id of ['cameraTab','aiTab']){
+    if((id==='aiTab')===ai)el(id).setAttribute('aria-current','page');
+    else el(id).removeAttribute('aria-current');
+  }
+  clearTimeout(timer);++pollId;++aiTurn;
+  if(ai){
+    clearImage();aiView=null;
+    el('jobs').replaceChildren();
+    for(const id of ['countDone','countTodo','countCheck'])el(id).textContent='—';
+    for(const id of ['connectAI','disconnectAI','autoAI','identify'])el(id).disabled=true;
+    el('autoAI').checked=false;el('aiError').textContent='';el('aiState').textContent='正在读取设置…';
+    aiRequest();
+  }else refresh();
+}
+function displayAI(state){
+  aiView=state;
+  const connected=state.connected;
+  el('aiBadge').textContent=!state.available?'未安装 Codex CLI':connected?'ChatGPT 已连接':state.busy==='login'?'授权中':'尚未连接';
+  el('aiBadge').classList.toggle('on',connected);
+  el('loginHint').textContent=!state.available?
+    (state.container?'当前容器未安装 Codex CLI。云端鉴定不可用，本地建档不受影响。':'请先在这台电脑安装 Codex CLI，并确保已加入 PATH。'):
+    state.container?'使用容器内已登录的 ChatGPT 账号。':'复用本机 Codex CLI 的 ChatGPT 登录。尚未登录时将打开官方登录页。';
+  el('connectAI').hidden=connected;
+  el('connectAI').disabled=!!state.busy||!state.available;
+  el('disconnectAI').hidden=!connected;el('disconnectAI').disabled=false;
+  el('autoAI').checked=state.auto;el('autoAI').disabled=!connected||(!state.auto&&!!state.busy);
+  el('identify').disabled=!connected||!!state.busy||!state.pending;
+  el('countTodo').textContent=state.pending;el('countDone').textContent=state.completed;el('countCheck').textContent=state.uncertain;
+  el('aiState').textContent=(state.busy&&state.busy!=='login'?nameOf(state.busy)+' · ':'')+state.message;
+  const jobs=el('jobs');jobs.replaceChildren();
+  if(!state.history.length)jobs.append(node('p','还没有提交过鉴定任务。'));
+  for(const item of state.history){
+    const row=node('div');row.className='row';
+    row.append(node('time',item.time),node('span',item.count+' 份'),node('span',item.complete?'已完成':'待核对'));
+    jobs.append(row);
+  }
+}
+async function aiRequest(action){
+  if(!active||!isAI()||pending||aiPending)return;
+  const consent=action==='identify'||action==='enable';
+  if(consent){
+    if(!aiView)return;
+    const scope=action==='enable'?'本次运行期间自动识别此后新建的档案':'识别当前 '+aiView.pending+' 份待鉴定档案';
+    if(!confirm('「'+nameOf(camera)+'」'+scope+'？将向 ChatGPT 发送鸟类裁图，可能含有周围背景并消耗账号额度。')){
+      el('autoAI').checked=aiView.auto;return;
+    }
+  }
+  const turn=++aiTurn;
+  if(action){
+    aiPending=true;
+    el('aiError').textContent='';
+    for(const id of ['connectAI','disconnectAI','autoAI','identify'])el(id).disabled=true;
+  }
+  try{
+    const result=await request(scoped('/api/ai'),action?{camera,action,consent,selection:aiView?.selection}:null);
+    if(turn===aiTurn)displayAI(result);
+  }catch(err){
+    if(turn===aiTurn){
+      if(aiView)displayAI(aiView);
+      el('aiError').textContent=err.message;
+    }
+  }finally{if(action)aiPending=false;}
+}
+
 const labels={idle:'待连接',test:'连接中',preview:'预览中',start:'监测中',stopping:'收尾中',models:'安装中'};
 async function request(url,body) {
   const params={cache:'no-store'};
@@ -34,7 +205,8 @@ function controls(state){
   for(const key of ['save','test','forget','models'])el(key).disabled=busy||pending;
   el('forget').hidden=!state.saved;
   el('autoRow').hidden=!state.secret;
-  if(state.secret) el('secretHint').textContent='使用已挂载的设备密码时，请先保存设置并留空密码。';
+  el('removeCamera').disabled=busy||pending;
+  el('secretHint').textContent=state.secret?'使用已挂载的设备密码时，请先保存设置并留空密码。':'保存地址、路径、账号和监测选项。密码仅用于本次连接。';
   el('preview').textContent=mode==='start'?(hideMonitor?'显示画面':'隐藏画面'):mode==='preview'?'停止预览':'实时预览';
   el('preview').disabled=pending||(busy&&mode!=='preview'&&mode!=='start');
   el('start').textContent=mode==='start'?'停止并保存':mode==='stopping'?'正在停止…':'开始监测';
@@ -98,15 +270,15 @@ function loadImage(id){
     if(!lastFrame)el('waiting').textContent='正在重新获取画面…';
   };
   loadTimer=setTimeout(img.onerror,2500);
-  img.src='/api/frame?v='+id;
+  img.src=scoped('/api/frame?v='+id);
 }
 async function refresh(){
   clearTimeout(timer);
-  if(!active||pending)return;
+  if(!active||pending||isAI())return;
   const turn=++pollId;
   let retry=false;
   try{
-    const state=await request('/api/status');
+    const state=await request(scoped('/api/status'));
     if(turn!==pollId||pending)return;
     if(!state||!state.mode||typeof state.frame!=='number')throw Error('无效状态');
     controls(state);
@@ -121,7 +293,7 @@ async function refresh(){
 }
 async function act(action){
   if(pending)return;
-  const body={action};
+  const body={action,camera};
   if(['test','save','preview','start'].includes(action)){
     if(!el('config').reportValidity())return;
     Object.assign(body,{host:el('host').value,port:+el('port').value,path:el('path').value,user:el('user').value,
@@ -139,7 +311,7 @@ async function act(action){
     if(action==='forget'){el('config').reset();el('password').value='';brightness();}
     if(['start','stop','forget'].includes(action))el('password').value='';
     if(action==='logout'){location.reload();return;}
-    pending=false;controls(state);
+    pending=false;if(!isAI())controls(state);refreshDevices();
   }catch(err){notice=err.message;message(notice,true);}
   finally{pending=false;refresh();}
 }
@@ -156,15 +328,27 @@ async function init(){
     el('enter').textContent=first?'创建密码并继续':'登录';
     return;
   }
-  const saved=await request('/api/settings');
-  for(const key of ['host','port','user','path','level'])if(key in saved)el(key).value=saved[key];
-  for(const key of ['light','autostart'])if(key in saved)el(key).checked=saved[key];
+  const [saved,initial]=await Promise.all([request('/api/settings'),request('/api/cameras')]);
+  renderDevices(initial.cameras);
+  loadConfig(saved);
   el('logout').hidden=!gate.login;
   el('links').hidden=el('console').hidden=false;
-  brightness();
   active=true;
-  refresh();
+  window.onhashchange=showPage;
+  showPage();
+  setInterval(refreshDevices,3000);
+  setInterval(()=>{if(isAI())aiRequest()},3000);
 }
+el('addCamera').onclick=()=>editDevice('add');
+el('renameCamera').onclick=()=>editDevice('rename');
+el('removeCamera').onclick=()=>changeDevice('remove',camera);
+el('cancelEdit').onclick=()=>el('editDevice').close();
+el('deviceForm').onsubmit=event=>{event.preventDefault();changeDevice(editAction,camera,el('deviceName').value);};
+el('connectAI').onclick=()=>aiRequest('connect');
+el('disconnectAI').onclick=()=>aiRequest('disconnect');
+el('autoAI').onchange=()=>aiRequest(el('autoAI').checked?'enable':'pause');
+el('identify').onclick=()=>aiRequest('identify');
+el('refreshAI').onclick=()=>{el('aiError').textContent='';aiRequest()};
 el('access').onsubmit=async event=>{
   event.preventDefault();
   const password=el('admin').value;

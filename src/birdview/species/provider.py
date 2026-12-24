@@ -26,6 +26,10 @@ class InferenceIssue(RuntimeError):
     pass
 
 
+class OtherLogin(InferenceIssue):
+    """A different working sign-in must not be replaced by the console."""
+
+
 def schema(tags):
     props = {k: {"type": "string"} for k in FIELDS}
     props["confidence"]["enum"] = list(CONFIDENCE)
@@ -95,7 +99,9 @@ def invoke(args, folder, **kwargs):
 
 def chatgpt_login(folder):
     status = invoke(["login", "status"], folder, timeout=25)
-    if status.returncode or b"Logged in using ChatGPT" not in (status.stdout + status.stderr):
+    if not status.returncode and b"Logged in using ChatGPT" not in (status.stdout + status.stderr):
+        raise OtherLogin("当前 CLI 使用其他登录方式。请先在本机切换到 ChatGPT 登录。")
+    if status.returncode:
         raise InferenceIssue("未检测到 ChatGPT 套餐登录，已停止，未切换 API")
 
 

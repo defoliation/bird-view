@@ -7,7 +7,7 @@ const code = fs.readFileSync(path.join(__dirname,'../src/birdview/web/static/con
 const controls = new Map();
 function get(id) {
   if (!controls.has(id)) controls.set(id, {
-    hidden:true, textContent:'', classList:{toggle(){}}, lastElementChild:{},
+    hidden:true, textContent:'', reset(){},replaceChildren(){},setAttribute(){}, classList:{toggle(){}}, lastElementChild:{},
     removeAttribute(name) {delete this[name];}, scrollIntoView(){}
   });
   return controls.get(id);
@@ -30,14 +30,14 @@ class MockImage {
 }
 get('still').replaceWith=img=>controls.set('still',img);
 const context=vm.createContext({
-  document:{getElementById:get},innerWidth:1280,
+  document:{getElementById:get,createElement:()=>({append(){},setAttribute(){}})},innerWidth:1280,window:{},setInterval(){},
   Image:MockImage,
   setTimeout(fn,delay){const id=++nextTimer;timers.set(id,{fn,delay});return id;},
   clearTimeout(id){timers.delete(id);},location:{reload(){}},
   fetch:async (url,options)=>{
     if(options.method==='POST')posts++;
     if(offline)throw Error('simulated polling interruption');
-    const replies={'/api/access':{mode:'open'},'/api/status':state,'/api/settings':{}};
+    const replies={'/api/access':{mode:'open'},'/api/status':state,'/api/settings':{},'/api/cameras':{cameras:[]}};
     return {ok:true,status:200,json:async()=>replies[url]};
   }
 });

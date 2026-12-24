@@ -1,4 +1,4 @@
-"""One camera per library. All callers share the same operation lock and stop signal."""
+"""A single camera session with independent monitoring, frame and journal state."""
 
 import io
 import json
@@ -48,7 +48,7 @@ def parse(msg):
 
 
 class Controller:
-    def __init__(self, library, *, secret=None):
+    def __init__(self, library, *, secret=None, model_owner=None):
         self.lib = library
         self.secret = Path(secret) if secret else None
         self.file = library.settings / "camera.json"
@@ -65,7 +65,10 @@ class Controller:
         self.note = "填写摄像头信息，测试画面后即可开始监测。"
         self.error = False
         self.journal = "正在读取档案"
-        self.ready = all(verified(self.lib.models / name) for name in MANIFEST)
+        self.model_owner = model_owner
+        self._ready = model_owner is None and all(
+            verified(self.lib.models / name) for name in MANIFEST
+        )
         self.watcher = threading.Thread(
             target=scan,
             args=(self.lib,),
@@ -73,12 +76,20 @@ class Controller:
             name="journal",
         )
         self.watcher.start()
-        if self.config().get("autostart"):
+        if self.config().get("autostart") and self.secret:
             try:
                 self.command("start", self.config())
             except (InputError, OSError):
                 self.note = "自动监测未启动，请检查模型和挂载的摄像头密码文件。"
                 self.error = True
+
+    @property
+    def ready(self):
+        return self.model_owner.ready if self.model_owner else self._ready
+
+    @ready.setter
+    def ready(self, value):
+        self._ready = value
 
     def config(self):
         try:
@@ -296,10 +307,13 @@ class Controller:
             )
             self.task.start()
 
-    def close(self):
+    def signal_close(self):
         with self.lock:
             self.quit.set()
             self.stop.set()
+
+    def close(self):
+        self.signal_close()
         if self.task:
             self.task.join()
         self.watcher.join()

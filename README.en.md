@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [Windows](#windows) · [Docker](#docker) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-![BirdView 0.1.4 · Windows x64 · Docker amd64 · Python 3.12+ · AGPL-3.0-only](docs/images/platforms.svg)
+![BirdView 0.1.5 · Windows x64 · Docker amd64 · Python 3.12+ · AGPL-3.0-only](docs/images/platforms.svg)
 
 **Turn an RTSP camera into a bird journal.** Capture a visit, replay the arrival, and find out when a familiar bird tends to return. Detection and appearance matching run locally on the CPU. The interface is in Simplified Chinese.
 
@@ -10,18 +10,18 @@
 
 ## Get started
 
-Version **0.1.4** is a local release candidate. No GitHub release has been published yet. Verify the checksums in `SHA256SUMS.txt` before installation. Use one camera per instance, with separate ports and data directories for separate instances.
+Version **0.1.5** is a local release candidate. No GitHub release has been published yet. Verify the checksums in `SHA256SUMS.txt` before installation. Monitor multiple cameras in one console. Separate instances must have their own ports and data directories.
 
 ### Windows
 
-Run `BirdView-Setup-0.1.4-x64.exe`. This unsigned preview includes the models and runtime. Open BirdView and leave the small launcher window running. You can minimize it or close the browser without stopping monitoring.
+Run `BirdView-Setup-0.1.5-x64.exe`. This unsigned preview includes the models and runtime. Open BirdView and leave the small launcher window running. You can minimize it or close the browser without stopping monitoring.
 
 ### Docker
 
 For the offline Linux amd64 package, run these commands in the `Docker` folder containing the image and companion Compose file.
 
 ~~~sh
-docker load -i BirdView-Docker-0.1.4-linux-amd64.tar
+docker load -i BirdView-Docker-0.1.5-linux-amd64.tar
 docker compose up -d
 ~~~
 
@@ -36,7 +36,13 @@ To build from source instead, run `docker compose up -d --build` in the reposito
 
 BirdView tries to keep ten seconds before and after each visit. Clips are silent. Browser previews consume extra space. The recycle bin hides entries and keeps the originals. Stop writes before backing up the entire data directory or Docker volume.
 
-## New in 0.1.4
+## Camera and AI settings
+
+Add and name cameras under **摄像头设置**. Each camera has its own monitor, recording folder, journal, statistics and recycle bin. Use the camera picker to switch views without stopping the other streams. The original library remains the primary camera.
+
+Under **AI 设置**, connect a local ChatGPT session through Codex CLI. Sending cropped images requires separate consent. Choose a single batch of pending profiles or opt in to new profiles for the selected camera until the service restarts. Disconnecting stops future submissions across all cameras and keeps the system CLI login. The default Docker image does not include Codex CLI.
+
+## Recording and playback
 
 After a confirmed visit, the recorder compares local image patches for up to 60 seconds during detection dropouts. It still keeps about ten seconds after the last evidence of a bird.
 

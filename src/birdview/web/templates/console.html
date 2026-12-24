@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>窗台来客 · 摄像头</title>
+<title>窗台来客 · 设置</title>
 <link rel="stylesheet" href="/console.css">
 <script src="/console.js" defer></script>
 </head>
 <body>
 <header><nav>
 <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#185a49"/><path d="M7 33q12-3 15-15c2-7 10-9 14-2l6 3-6 2Q32 36 17 33l-7 4z" fill="#fff8e6"/><path d="M13 31q7-3 10-9l8 1q-5 10-18 8" fill="#b6c992"/><circle cx="31" cy="17" r="1.6" fill="#17372f"/></svg>窗台来客</div>
-<div id="links" hidden><a class="active" href="/">摄像头</a><a id="archive" href="/journal" target="_blank" rel="noopener">鸟类档案 <span>↗</span></a></div>
+<div id="links" hidden><a class="active" href="#cameras">设置</a><a id="archive" href="/journal" target="_blank" rel="noopener">鸟类档案 <span>↗</span></a></div>
 <button id="logout" hidden>退出登录</button>
 </nav></header>
 <main>
@@ -23,7 +23,18 @@
 <p id="loginNotice" role="alert"></p><button class="primary" id="enter">登录</button>
 </form>
 <section id="console" hidden>
-<div class="pagehead"><div><h1>摄像头设置</h1><p>连接一台 RTSP 摄像头，记录窗外的每次来访。</p></div><div class="badge" id="badge"><i></i><span>待连接</span></div></div>
+<div class="pagehead"><h1>设置</h1><div id="fleetCount" class="badge"><i></i><span>读取设备中</span></div></div>
+<div class="sectionTabs" aria-label="设置分类">
+<a id="cameraTab" href="#cameras">摄像头设置</a><a id="aiTab" href="#ai">AI 设置</a>
+</div>
+<div class="fleetLine">
+<div id="cameraList" aria-label="选择摄像头"></div>
+<button type="button" id="addCamera">＋ 添加摄像头</button>
+</div>
+<div id="fleetError" role="alert"></div>
+<div id="cameraPage">
+<div class="row scope"><div class="row"><h2 id="selectedName">摄像头 1</h2><button id="renameCamera" class="link">重命名</button><button id="removeCamera" class="link" hidden>移除</button></div>
+<div class="badge" id="badge"><i></i><span>待连接</span></div></div>
 <div class="layout">
 <form id="config" class="card">
 <div class="row title"><h2>设备连接</h2><button type="button" class="link" id="forget" hidden>清除已存设置</button></div>
@@ -85,6 +96,42 @@
 </section>
 </div>
 </div>
+<details id="removedDevices" hidden><summary>已移除的摄像头</summary><div id="removedList"></div></details>
+</div>
+<section id="aiPage" hidden>
+<div class="row scope"><h2 id="aiCamera">鸟种鉴定</h2><span class="badge" id="aiBadge">尚未连接</span></div>
+<div class="aiLayout">
+<section class="card account"><div class="eyebrow">CHATGPT</div><h2>账号授权</h2>
+<p id="loginHint">通过本机 Codex CLI 登录 ChatGPT。无需提供 API Key。</p>
+<button type="button" class="primary" id="connectAI">连接 ChatGPT</button>
+<button type="button" id="disconnectAI" hidden>断开授权</button>
+<p class="hint">授权供本次控制台运行使用。断开后停止所有摄像头的后续发送，不会退出系统中的 Codex 账号。</p>
+<hr><h2>数据与用量</h2>
+<p>检测、录像和个体跟踪在本机完成。云端鉴定仅发送鸟类局部拼图，裁图可能包含周围背景，会消耗账号额度。已提交的请求无法撤回。</p>
 </section>
+<div class="right">
+<section class="card">
+<div class="row"><h2>自动识别新档案</h2><label class="toggle"><input id="autoAI" type="checkbox" aria-label="自动识别新档案"><span></span></label></div>
+<p>仅适用于上方选择的摄像头。开启后只处理新建档案，重启服务后需要重新授权。</p>
+<hr>
+<div class="counts"><div><b id="countTodo">—</b>待鉴定</div><div><b id="countDone">—</b>已识别</div><div><b id="countCheck">—</b>待核对</div></div>
+<button type="button" id="identify" class="primary" disabled>识别待鉴定档案</button>
+<p id="aiState" role="status" aria-live="polite"></p>
+<p class="hint" id="aiError" role="alert"></p>
+</section>
+<section class="card"><div class="row"><h2>最近任务</h2><button type="button" id="refreshAI" class="link">刷新</button></div>
+<div id="jobs"></div><p class="hint">待核对的提交不会自动重发。识别结果会同步到鸟类档案。</p></section>
+</div>
+</div>
+</section>
+</section>
+<dialog id="editDevice" aria-labelledby="deviceTitle">
+<form id="deviceForm">
+<h2 id="deviceTitle">添加摄像头</h2>
+<label>摄像头名称<input id="deviceName" required maxlength="32" autocomplete="off" placeholder="例如，南窗"></label>
+<p id="deviceError" role="alert"></p>
+<div class="row"><button type="button" id="cancelEdit">取消</button><button id="saveDevice" class="primary">确定</button></div>
+</form>
+</dialog>
 </main>
 </body></html>

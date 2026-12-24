@@ -2,9 +2,9 @@
 
 [English](README.en.md)　·　[Windows 安装](#windows)　·　[Docker 部署](#docker)　·　[更新日志](CHANGELOG.md)　·　[参与贡献](CONTRIBUTING.md)
 
-![BirdView 0.1.4，Windows x64、Docker amd64、Python 3.12+、AGPL-3.0-only](docs/images/platforms.svg)
+![BirdView 0.1.5，Windows x64、Docker amd64、Python 3.12+、AGPL-3.0-only](docs/images/platforms.svg)
 
-**把一台 RTSP 摄像头变成观鸟相机。** 鸟儿在窗外停下时，BirdView 会保存来访前后的录像。你可以翻看每只鸟的照片，回放它落下的那一刻，或查查它最常在几点出现。
+**用多台 RTSP 摄像头记录窗外来客。** 鸟儿在窗外停下时，BirdView 会保存来访前后的录像。你可以翻看每只鸟的照片，回放它落下的那一刻，或查查它最常在几点出现。
 
 只需一台支持 RTSP 的摄像头和一台保持唤醒的电脑或 NAS。录像和个体建档在本地完成，无需独立显卡或云端账号。
 
@@ -14,15 +14,15 @@
 
 ## 从这里开始
 
-**0.1.4 是本地候选版，尚未在 GitHub 发布。** 已有发行包时按下表选择。只有源码时可[用 Docker 构建](#docker)或[直接运行 Python](#开发者从源码启动)。
+**0.1.5 是本地候选版，尚未在 GitHub 发布。** 已有发行包时按下表选择。只有源码时可[用 Docker 构建](#docker)或[直接运行 Python](#开发者从源码启动)。
 
 | 使用环境 | 要找的文件 | 第一步 |
 | --- | --- | --- |
-| Windows 电脑 | `BirdView-Setup-0.1.4-x64.exe` | [双击安装](#windows)，打开「窗台来客」 |
-| Linux 主机或 NAS（amd64） | `BirdView-Docker-0.1.4-linux-amd64.tar` 和配套的 `compose.yaml` | [导入离线镜像](#docker) |
-| 开发和二次开发 | `BirdView-Source-0.1.4.zip` 或本仓库 | [准备开发环境](CONTRIBUTING.md) |
+| Windows 电脑 | `BirdView-Setup-0.1.5-x64.exe` | [双击安装](#windows)，打开「窗台来客」 |
+| Linux 主机或 NAS（amd64） | `BirdView-Docker-0.1.5-linux-amd64.tar` 和配套的 `compose.yaml` | [导入离线镜像](#docker) |
+| 开发和二次开发 | `BirdView-Source-0.1.5.zip` 或本仓库 | [准备开发环境](CONTRIBUTING.md) |
 
-Windows 安装包和 Docker 离线镜像都已内置模型。预览版安装程序尚未签名，使用前请核对来源和 `SHA256SUMS.txt`。每个实例监测一台摄像头，请为不同实例分配独立的数据目录、端口和卷。
+Windows 安装包和 Docker 离线镜像都已内置模型。预览版安装程序尚未签名，使用前请核对来源和 `SHA256SUMS.txt`。每个实例可同时监测多台摄像头。不同实例请分配独立的数据目录、端口和卷。
 
 ### Windows
 
@@ -33,7 +33,7 @@ Windows 安装包和 Docker 离线镜像都已内置模型。预览版安装程�
 在离线包的 `Docker` 目录执行以下命令。
 
 ~~~sh
-docker load -i BirdView-Docker-0.1.4-linux-amd64.tar
+docker load -i BirdView-Docker-0.1.5-linux-amd64.tar
 docker compose up -d
 ~~~
 
@@ -51,7 +51,13 @@ docker compose up -d
 
 监测时「隐藏画面」只影响当前页面。控制台短暂断连会提示正在重连，超过 3 秒没有新帧便隐藏旧画面。待机和停止时会立即清屏。
 
-## 0.1.4 的录像和回放
+## 设置
+
+**摄像头设置**　点击「＋ 添加摄像头」命名设备，再填写地址并测试。各设备可分别保存连接设置、设置光线阈值、预览和启停。切换顶部的摄像头只改变当前查看的画面，其他监测继续。右上方「鸟类档案」打开当前摄像头的独立档案。窗口关闭会停止全部监测。
+
+**AI 设置**　默认关闭。Windows 或本机源码运行需要预先安装可用的 Codex CLI。点击「连接 ChatGPT」复用本机登录，未登录时在本机完成官方浏览器授权。连接账号本身不发送图片。可针对所选摄像头手动识别待鉴定档案，或单独开启「自动识别新档案」。两种操作都需确认发送裁图和可能的额度消耗。自动模式不补发历史档案。服务重启后需要重新授权。点击「断开授权」停止所有摄像头的后续发送，保留系统 Codex 登录。标准 Docker 镜像未内置 Codex CLI。
+
+## 录像和回放
 
 - 鸟低头或暂时识别不到时，程序会对比它刚才所在的位置、局部画面和先前背景。每次有效检出后，画面最多辅助追踪 60 秒。失去支持后继续录像约 10 秒。
 - 在本版本的资料库运行 `birdview scan` 或启动后台扫描，可自动检查历史片段。确认重叠后，程序会跳过重复帧并生成带章节的合并原片，保留每一份原始录像。
@@ -87,6 +93,7 @@ Windows 默认使用 `%LOCALAPPDATA%\BirdView`。运行 `birdview init` 可显�
 | `settings` | 保存的设备设置、控制台密码校验值及可选人工校正 |
 | `state` | 索引、特征、识别任务、回收站状态和锁 |
 | `models` | 源码运行时的模型。安装包和离线镜像另有内置模型目录 |
+| `cameras/<编号>/` | 附加摄像头的独立资料库。沿用主资料库模型 |
 
 预览保留原片分辨率，可能比原片大。合并件另外占用空间。详见[合并规则与缺口复核](docs/library.md#录像合并与复核)。可用空间低于 2 GiB 会停止录像。回收站只改变可见性，不释放空间。请保护和备份整个数据目录。当前版本没有自动清理或导入旧数据的功能。
 

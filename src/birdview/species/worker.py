@@ -15,7 +15,7 @@ def load_visible(data):
     return profiles, visits
 
 
-def process(library, report, *, consent=False, send=submit):
+def process(library, report, *, consent=False, send=submit, selected=None, cancelled=lambda: False):
     if not consent:
         raise PermissionError("未授权向外部服务发送裁图")
     data, recordings = library.state, library.recordings
@@ -24,15 +24,21 @@ def process(library, report, *, consent=False, send=submit):
     files = sources(recordings)
     detector = None
     completed = 0
-    while True:
+    while not cancelled():
         profiles, visits = load_visible(data)
-        todo = list(candidates(profiles, visits, data, holds))
+        todo = [
+            row
+            for row in candidates(profiles, visits, data, holds)
+            if selected is None or row[:2] in selected
+        ]
         if not todo:
             break
         if detector is None:
             detector = Detector(library.models)
         batch = []
         for who, anchor, group, version in todo[:3]:
+            if cancelled():
+                return
             report("筛选局部画面")
             pics, refs = frames(detector, files, group)
             if not pics:
@@ -52,6 +58,8 @@ def process(library, report, *, consent=False, send=submit):
         ):
             continue
         report("正在识别 " + str(len(batch)) + " 份档案")
+        if cancelled():
+            return
         rows = send(data, batch)
         if not rows:
             break

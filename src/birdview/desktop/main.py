@@ -1,199 +1,103 @@
-"""Windows desktop controls. All network activity starts with an explicit user action."""
+"""Desktop launcher for the multi-camera browser console."""
 
-import queue
+import os
+import sys
 import threading
 import tkinter as tk
 import webbrowser
+from pathlib import Path
 from tkinter import ttk
 
-import av
 from PIL import Image, ImageTk
 
-from birdview.camera.preview import preview
-from birdview.camera.rtsp import Camera, monitor
-from birdview.core.models import model_file
-from birdview.journal.watch import run
+from birdview.web.console import running
 from birdview.web.server import JournalServer
 
 
-def launch(library):
+def launch(library, *, port=0, no_browser=False):
     root = tk.Tk()
+    root.withdraw()
     root.title("窗台来客 · BirdView")
-    frame = ttk.Frame(root, padding=18)
-    frame.grid(sticky="nsew")
-    ttk.Label(frame, text="窗台来客", font=("Microsoft YaHei", 16, "bold")).grid(
-        row=0, column=0, columnspan=6, sticky="w"
-    )
+    root.resizable(False, False)
+    root.configure(background="#f5f7f1")
+    if getattr(sys, "frozen", False):
+        root.iconbitmap(str(Path(sys._MEIPASS) / "birdview.ico"))
+    with running(library, port=port) as server:
+        children = {}
+        closing = False
 
-    def entry(row, col, label, default="", size=18, secret=False):
-        ttk.Label(frame, text=label).grid(row=row, column=col, sticky="w", pady=6)
-        field = ttk.Entry(frame, width=size, show="*" if secret else "")
-        field.grid(row=row, column=col + 1, sticky="w", padx=6)
-        field.insert(0, default)
-        return field
+        def stop_server(key):
+            child = children.pop(key, None)
+            if child:
+                child.shutdown()
+                child.server_close()
 
-    host = entry(1, 0, "摄像头地址")
-    port = entry(1, 2, "端口", "554", 7)
-    path = entry(1, 4, "取流路径", "/stream1")
-    user = entry(2, 0, "设备账号")
-    password = entry(2, 2, "密码", secret=True)
-    threshold = entry(2, 4, "开启亮度", "65", 7)
-    auto = tk.BooleanVar(value=True)
-    ttk.Checkbutton(frame, text="按光线启停", variable=auto).grid(
-        row=3, column=0, columnspan=2, sticky="w"
-    )
-    ttk.Label(frame, text="不保存账号与密码 · 仅录视频 · 默认不共享").grid(
-        row=3, column=2, columnspan=4, sticky="w"
-    )
-    actions = ttk.Frame(frame)
-    actions.grid(row=4, column=0, columnspan=6, sticky="w", pady=10)
-    image = ttk.Label(frame)
-    image.grid(row=5, column=0, columnspan=6)
-    status = tk.StringVar(value="填写摄像头信息后可先获取一帧。")
-    journal = tk.StringVar(value="本地档案")
-    for i, state in enumerate((status, journal), 6):
-        ttk.Label(frame, textvariable=state, wraplength=650).grid(
-            row=i, column=0, columnspan=6, sticky="w", pady=4
-        )
-    stop = threading.Event()
-    shutdown = threading.Event()
-    events = queue.SimpleQueue()
-    latest = queue.Queue(maxsize=1)
-    worker = watcher = None
-    servers = {}
-    closing = False
+        def share():
+            if not closing:
+                share_journal(root, library, children, stop_server)
 
-    def show(pic, stats):
-        try:
-            latest.get_nowait()
-        except queue.Empty:
-            pass
-        latest.put_nowait((pic, stats))
+        def open_panel():
+            webbrowser.open(server.url)
 
-    def task(camera, mode, level):
-        try:
-            if mode == "monitor":
-                monitor(camera, library, stop, lambda text: events.put((status, text)), level)
-            else:
-                preview(camera, stop, show, snapshot=mode == "snapshot")
-            if mode != "snapshot":
-                events.put((status, "已停止"))
-        except av.error.HTTPUnauthorizedError:
-            events.put((status, "认证失败，请核对摄像头账号和密码"))
-        except Exception as exc:  # noqa: BLE001 - keep private diagnostics inside the operation boundary
-            msg = (
-                "剩余空间不足 2 GiB"
-                if str(exc) == "空间不足"
-                else "操作中止，请检查设备及模型 · " + type(exc).__name__
-            )
-            events.put((status, msg))
-
-    def start(mode):
-        nonlocal worker, watcher
-        if closing:
-            return
-        if worker and worker.is_alive():
-            status.set("请先停止当前预览或监测")
-            return
-        try:
-            camera = Camera(
-                host.get().strip(), user.get(), password.get(), int(port.get()), path.get().strip()
-            )
-            camera.uri()
-            level = int(threshold.get()) if auto.get() and mode == "monitor" else None
-            if level is not None and not 9 <= level <= 255:
-                raise ValueError()
-            if mode == "monitor":
-                for name in ("bird.onnx", "dinov2-small.onnx"):
-                    model_file(library.models, name)
-        except ValueError:
-            status.set("请填写设备地址、端口、取流路径，并检查亮度值为 9 至 255")
-            return
-        except FileNotFoundError:
-            status.set("缺少模型或校验失败，请执行 birdview models")
-            return
-        password.delete(0, "end")
-        stop.clear()
-        image.config(image="")
-        image.image = None
-        status.set("正在连接")
-        if mode == "monitor" and not (watcher and watcher.is_alive()):
-            watcher = threading.Thread(
-                target=run,
-                args=(library,),
-                kwargs={
-                    "watch": True,
-                    "stop": shutdown,
-                    "report": lambda text: events.put((journal, text)),
-                },
-            )
-            watcher.start()
-        worker = threading.Thread(target=task, args=(camera, mode, level))
-        worker.start()
-
-    def stop_server(which):
-        srv = servers.pop(which, None)
-        if srv:
-            srv.shutdown()
-            srv.server_close()
-
-    def open_web():
-        if closing:
-            return
-        if not (library.journal / "来访记录.html").exists():
-            run(library, report=journal.set)
-        if "local" not in servers:
-            server = JournalServer(library)
-            servers["local"] = server
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-        webbrowser.open(servers["local"].url)
-
-    def share():
-        if not closing:
-            share_journal(root, library, servers, stop_server)
-
-    def close():
-        nonlocal closing
-        closing = True
-        stop.set()
-        for name in list(servers):
-            stop_server(name)
-        status.set("正在结束录像与后台任务…")
-
-    def poll():
-        while not events.empty():
-            state, text = events.get()
-            state.set(text)
-        try:
-            pic, stats = latest.get_nowait()
-            image.image = ImageTk.PhotoImage(pic)
-            image.config(image=image.image)
-            status.set(stats)
-        except queue.Empty:
-            pass
-        if closing and not (worker and worker.is_alive()):
-            shutdown.set()
-            if not watcher or not watcher.is_alive():
-                root.destroy()
+        def close():
+            nonlocal closing
+            if closing:
                 return
-        root.after(60, poll)
+            closing = True
+            for key in list(children):
+                stop_server(key)
+            server.fleet.signal_close()
+            note.set("正在结束后台任务，请稍候…")
+            root.after(50, root.quit)
 
-    for label, action in (
-        ("获取一帧", lambda: start("snapshot")),
-        ("实时预览", lambda: start("preview")),
-        ("开始监测", lambda: start("monitor")),
-        ("停止并保存", stop.set),
-        ("本地档案", open_web),
-        ("录像目录", lambda: webbrowser.open(library.recordings.as_uri())),
-        ("手机共享", share),
-    ):
-        ttk.Button(actions, text=label, command=action).pack(side="left", padx=3)
-    root.report_callback_exception = lambda kind, exc, trace: status.set(
-        "操作失败 · " + kind.__name__
-    )
-    root.protocol("WM_DELETE_WINDOW", close)
-    poll()
-    root.mainloop()
+        def update():
+            if not closing:
+                rows = server.fleet.listing()
+                monitored = sum(r.get("mode") == "start" for r in rows)
+                note.set(
+                    server.controller.status()["note"]
+                    if len(rows) == 1
+                    else f"正在监测 {monitored} 台摄像头"
+                )
+                root.after(800, update)
+
+        def label(text, **kwargs):
+            tk.Label(root, text=text, bg="#f5f7f1", fg="#185a49", **kwargs).pack(
+                padx=24, anchor="w", pady=4
+            )
+
+        label("窗台来客", font=("Microsoft YaHei", 18, "bold"))
+        note = tk.StringVar()
+        label("", textvariable=note, wraplength=405, font=("Microsoft YaHei", 10))
+        buttons = ttk.Frame(root)
+        buttons.pack(padx=24, pady=14)
+        for text, cmd in (
+            ("打开控制台", open_panel),
+            ("录像目录", lambda: os.startfile(library.recordings)),
+            ("手机共享", share),
+            ("退出", close),
+        ):
+            ttk.Button(buttons, text=text, command=cmd).pack(side="left")
+        label("最小化可继续监测。关闭此窗口将结束监测和共享。", font=("Microsoft YaHei", 9))
+        label(server.url, font=("Segoe UI", 10))
+        root.protocol("WM_DELETE_WINDOW", close)
+        update()
+        if not no_browser:
+            root.deiconify()
+            root.after(250, open_panel)
+        else:
+            # Used for isolated local installation checks.
+            if os.environ.get("BIRDVIEW_TEST_EXIT"):
+
+                def finish_check():
+                    if Path(os.environ["BIRDVIEW_TEST_EXIT"]).is_file():
+                        close()
+                    else:
+                        root.after(300, finish_check)
+
+                root.after(300, finish_check)
+        root.mainloop()
+        root.destroy()
 
 
 def share_journal(root, library, servers, stop_server):
@@ -204,6 +108,15 @@ def share_journal(root, library, servers, stop_server):
     ttk.Label(dialog, text="仅限可信家庭网络。HTTP 未加密，关闭本窗口停止共享。").pack(
         padx=12, pady=8
     )
+    from birdview.camera.fleet import child_library
+    from birdview.core.storage import optional
+
+    registry = optional(library.settings / "cameras.json") or {"main": {"name": "摄像头 1"}}
+    choices = {item["name"]: key for key, item in registry.items() if not item.get("archived")}
+    ttk.Label(dialog, text="仅共享所选摄像头的档案").pack()
+    selected = ttk.Combobox(dialog, values=list(choices), state="readonly", width=30)
+    selected.current(0)
+    selected.pack(pady=5)
     field = ttk.Entry(dialog, width=30)
     field.pack()
     ttk.Label(dialog, text="填写本机的局域网 IPv4 地址").pack()
@@ -219,10 +132,12 @@ def share_journal(root, library, servers, stop_server):
 
             if allowed_host(host).is_loopback:
                 raise ValueError()
-            if not (library.journal / "来访记录.html").is_file():
+            key = choices[selected.get()]
+            target = library if key == "main" else child_library(library, key)
+            if not (target.journal / "来访记录.html").is_file():
                 label.config(text="请先生成鸟类档案")
                 return
-            srv = JournalServer(library, host, originals=originals.get())
+            srv = JournalServer(target, host, originals=originals.get())
             servers["lan"] = srv
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             grid = cv2.QRCodeEncoder_create().encode(srv.url)
@@ -239,6 +154,7 @@ def share_journal(root, library, servers, stop_server):
             button.config(state="disabled")
             field.config(state="disabled")
             share_files.config(state="disabled")
+            selected.config(state="disabled")
         except Exception:  # noqa: BLE001 - keep private diagnostics inside the operation boundary
             stop_server("lan")
             label.config(text="无法共享，请核对本机局域网地址")

@@ -1,6 +1,6 @@
 services:
   birdview:
-    image: birdview:0.1.4-amd64
+    image: birdview:0.1.5-amd64
     pull_policy: never
     init: true
     restart: unless-stopped

@@ -1,6 +1,7 @@
 """On-demand journal server. Only files referenced by the current journal are served."""
 
 import base64
+import hashlib
 import ipaddress
 import json
 import re
@@ -8,6 +9,7 @@ import secrets
 import threading
 import time
 from collections import deque
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
 
@@ -55,7 +57,8 @@ def byte_range(header, size):
 
 
 class Publication:
-    def __init__(self, library, originals):
+    def __init__(self, library, originals, camera_name=""):
+        self.camera_name = camera_name
         self.library = library
         self.originals = originals
         self.lock = threading.Lock()
@@ -69,6 +72,9 @@ class Publication:
                 raise FileNotFoundError()
             stat = page.stat()
             tag = f'"{stat.st_mtime_ns}-{stat.st_size}-{stat.st_ino}"'
+            if self.camera_name:
+                short = hashlib.sha256(self.camera_name.encode()).hexdigest()[:12]
+                tag = tag[:-1] + f'-{short}"'
             if not self.edition or self.edition[0] != tag:
                 html = page.read_text("utf8")
                 assets = {"/" + name: folder / name for name in ASSET.findall(html)}
@@ -80,6 +86,14 @@ class Publication:
                         assets["/recordings/" + name] = self.library.recordings / name
                 else:
                     html = ORIGINAL.sub('""', html)
+                if self.camera_name:
+                    label = escape(self.camera_name)
+                    html = html.replace(
+                        "<title>窗台来客 · 鸟类观察档案</title>",
+                        f"<title>{label} · 窗台来客</title>",
+                        1,
+                    )
+                    html = html.replace("<h1>窗台来客</h1>", f"<h1>窗台来客 · {label}</h1>", 1)
                 self.edition = (tag, html.encode("utf8"), assets)
             return self.edition
 
@@ -141,6 +155,9 @@ class JournalHandler(BaseHTTPRequestHandler):
                 return False
         return True
 
+    def publication(self):
+        return self.server.publication
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -151,7 +168,7 @@ class JournalHandler(BaseHTTPRequestHandler):
         if route == "/api/video":
             return self.reply(200, json.dumps({"needsCode": self.server.shared}).encode())
         try:
-            tag, html, assets = self.server.publication.snapshot()
+            tag, html, assets = self.publication().snapshot()
             if route in ("/", "/来访记录.html"):
                 return self.reply(200, html, "text/html; charset=utf-8", {"ETag": tag})
             path = assets.get(route)
@@ -239,9 +256,7 @@ class JournalHandler(BaseHTTPRequestHandler):
         if not self.server.lock.acquire(blocking=False):
             return self.reply(423)
         try:
-            status = change(
-                self.server.publication.library, msg["action"], msg["name"], msg["revision"]
-            )
+            status = change(self.publication().library, msg["action"], msg["name"], msg["revision"])
         except Exception:  # noqa: BLE001 - keep private diagnostics inside the operation boundary
             status = 503
         finally:

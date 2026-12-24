@@ -52,6 +52,7 @@ src/birdview/__init__.py
 src/birdview/__main__.py
 src/birdview/camera/__init__.py
 src/birdview/camera/controller.py
+src/birdview/camera/fleet.py
 src/birdview/camera/preview.py
 src/birdview/camera/rtsp.py
 src/birdview/core/__init__.py
@@ -87,6 +88,7 @@ src/birdview/recording/filter.py
 src/birdview/recording/recorder.py
 src/birdview/species/__init__.py
 src/birdview/species/crops.py
+src/birdview/species/panel.py
 src/birdview/species/provider.py
 src/birdview/species/service.py
 src/birdview/species/worker.py
@@ -112,6 +114,7 @@ tests/test_monitor_preview.py
 tests/test_pipeline.py
 tests/test_release.py
 tests/test_reviews.py
+tests/test_settings.py
 tests/test_species.py
 tests/test_tracking.py
 tests/test_trigger.py

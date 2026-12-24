@@ -301,6 +301,8 @@ byId('begin').onclick=()=>play(index,0);
 byId('close').onclick=()=>dialog.close();
 dialog.onclose=()=>{video.pause();video.onerror=null;video.onended=null;video.onloadedmetadata=null;video.removeAttribute('src');video.load()};
 
+const cameraBase=(location.pathname||'').match(/^\/c\/c[a-f0-9]{12}\//)?.[0]||'/';
+const videoApi=cameraBase+'api/video';
 const manage=byId('manage');
 let actionTarget=null;
 let submitting=false;
@@ -334,7 +336,7 @@ async function ask(e,action){
     return;
   }
   try{
-    const reply=await fetch('/api/video',{cache:'no-store'});
+    const reply=await fetch(videoApi,{cache:'no-store'});
     if(!reply.ok)throw Error();
     const settings=await reply.json();
     if(selected!==actionTarget)return;
@@ -353,7 +355,7 @@ byId('confirm').onclick=async()=>{
   lockAction(true);
   information('正在更新档案和统计…');
   try{
-    const reply=await fetch('/api/video',{method:'POST',referrerPolicy:'same-origin',headers:{
+    const reply=await fetch(videoApi,{method:'POST',referrerPolicy:'same-origin',headers:{
       'Content-Type':'application/json','X-Bird-Journal':'manage'
     },body:JSON.stringify({...actionTarget,code})});
     byId('pin').value='';

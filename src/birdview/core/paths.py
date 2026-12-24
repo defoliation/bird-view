@@ -9,6 +9,7 @@ from pathlib import Path
 @dataclass(frozen=True)
 class Library:
     root: Path
+    shared_models: Path | None = None
 
     @classmethod
     def current(cls):
@@ -32,6 +33,8 @@ class Library:
 
     @property
     def models(self):
+        if self.shared_models is not None:
+            return self.shared_models
         if getattr(sys, "frozen", False):
             return Path(sys._MEIPASS) / "weights"
         if os.getenv("BIRDVIEW_WEIGHTS"):

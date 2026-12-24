@@ -53,13 +53,13 @@ flowchart TD
 | --- | --- |
 | 画面里有鸟吗？ | [YOLO11n](../src/birdview/detection/detector.py) 在实时监测时取鸟类得分最高的框，决定是否触发录像。建档时再从原片中[提取多个目标](../src/birdview/recognition/vision.py)，分别追踪同框的鸟。 |
 | 它以前来过吗？ | [DINOv2 Small](../src/birdview/recognition/appearance.py) 从同一段轨迹中最多选取 6 个画面提取外观向量。[归档逻辑](../src/birdview/journal/catalog.py)结合外观相似度、颜色和同框约束决定是否归入已有档案。光照、姿态和遮挡都会影响结果，用户可[人工校正](library.md)。 |
-| 它是什么鸟？ | 可选的[鸟种鉴定](../src/birdview/species/worker.py)通过 Codex CLI 发送局部拼图。只有显式执行 `birdview identify --send-crops` 才会启动，可能消耗账号额度。普通扫描只读取已有结果。 |
+| 它是什么鸟？ | 可选的[鸟种鉴定](../src/birdview/species/worker.py)通过 Codex CLI 发送局部拼图。由命令行显式执行 `birdview identify --send-crops` 或在控制台按设备确认后启动，可能消耗账号额度。普通扫描只读取已有结果。 |
 
 两个本地模型都通过 ONNX Runtime 的 `CPUExecutionProvider` 运行。更换模型时，除了更新[模型清单](../src/birdview/core/models.json)中的来源、大小和 SHA-256，还要核对输入尺寸、预处理、输出张量和类别索引。哈希校验只能确认文件内容，模型行为仍需用样本验证。
 
 ### 控制台、数据与交付
 
-- **界面与后台任务**　[控制台](../src/birdview/web/console.py)使用 Python 的 `ThreadingHTTPServer` 提供页面和 JSON 接口。[摄像头控制器](../src/birdview/camera/controller.py)把采集和建档放在后台线程中，网页关闭后仍可继续监测。实时预览轮询最新 JPEG，历史回放通过 HTTP 分段读取 MP4。单独预览与监测只能启动一个取流任务。监测时从同一条解码流中保留最新帧，浏览器请求画面时才缩放、编码。隐藏画面不停止监测。
+- **界面与后台任务**　[控制台](../src/birdview/web/console.py)使用 Python 的 `ThreadingHTTPServer` 提供页面和 JSON 接口。[摄像头控制器](../src/birdview/camera/controller.py)把采集和建档放在后台线程中，网页关闭后仍可继续监测。实时预览轮询最新 JPEG，历史回放通过 HTTP 分段读取 MP4。每路单独预览与监测互斥，不同摄像头的控制器可并行工作。监测时从同一条解码流中保留最新帧，浏览器请求画面时才缩放、编码。隐藏画面不停止监测。
 - **存储与恢复**　单机部署使用本地文件，省去数据库服务的安装和维护。程序将设置、档案索引和回收站状态写入 JSON，用 NumPy 把分析用的灰度帧压缩为 NPZ，再将统计结果导出为 CSV。[文件操作模块](../src/birdview/core/storage.py)通过临时文件替换和进程锁减少写入冲突。多个实例应使用独立数据目录，备份前先停止写入。
 - **运行环境**　[项目依赖](../pyproject.toml)声明 Python 3.12 及以上。[Windows 启动器](../packaging/windows/launcher.py)用 Tkinter 管理本地服务并打开系统浏览器，打包使用 PyInstaller 和 NSIS。[容器](../Dockerfile)默认基于 Python 3.12 slim，直接启动控制台，无需桌面环境。普通源码镜像和离线镜像的模型准备方式见[部署指南](deployment.md)。
 
@@ -122,8 +122,8 @@ RUN python -c "from pathlib import Path; from birdview.core.models import MANIFE
 在 Linux amd64 构建环境中从上述临时目录执行以下命令。离线版使用同一应用程序和权重，构建环境及具体分层可能不同。
 
 ~~~shell
-docker build -t birdview:0.1.4-amd64 .
-docker save -o BirdView-Docker-0.1.4-linux-amd64.tar birdview:0.1.4-amd64
+docker build -t birdview:0.1.5-amd64 .
+docker save -o BirdView-Docker-0.1.5-linux-amd64.tar birdview:0.1.5-amd64
 ~~~
 
 配套的 `compose.offline.yaml` 在交付目录中命名为 `compose.yaml`。发布前请独立验证安装、播放、重启及模型校验，并逐项核对第三方许可和版本。
@@ -132,4 +132,4 @@ docker save -o BirdView-Docker-0.1.4-linux-amd64.tar birdview:0.1.4-amd64
 
 `scripts/collect_licenses.py` 在两种打包流程内生成组件版本和许可哈希清单。缺少所需许可时构建中止。Windows 的 Tcl 运行时若未附许可，脚本仅接受与其精确补丁版本相符的上游文本。
 
-`python -B scripts/media_sources.py ../BirdView-Media-Sources-0.1.4.zip` 从锁定地址下载对应源码并逐项核对摘要。已有本地缓存可追加 `--cache` 和缓存目录以离线运行。更新依赖时需同步更新源文件清单、许可正文及其校验值，再从干净工作树重新构建和验证。
+`python -B scripts/media_sources.py ../BirdView-Media-Sources-0.1.5.zip` 从锁定地址下载对应源码并逐项核对摘要。已有本地缓存可追加 `--cache` 和缓存目录以离线运行。更新依赖时需同步更新源文件清单、许可正文及其校验值，再从干净工作树重新构建和验证。

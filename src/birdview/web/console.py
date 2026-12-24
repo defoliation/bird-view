@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import secrets
 import signal
 import threading
@@ -11,10 +12,12 @@ from contextlib import contextmanager
 from http.cookies import CookieError, SimpleCookie
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
-from birdview.camera.controller import Controller, InputError
+from birdview.camera.controller import InputError
+from birdview.camera.fleet import Fleet
 from birdview.core.storage import atomic, read, single_instance
+from birdview.species.panel import Panel
 from birdview.web.server import JournalHandler, Publication
 
 ROOT = Path(__file__).parent
@@ -115,7 +118,11 @@ class Console(ThreadingHTTPServer):
             if external.hostname in ("localhost", "127.0.0.1"):
                 suffix = f":{external.port}" if external.port else ""
                 self.authorities.update(("localhost" + suffix, "127.0.0.1" + suffix))
-            self.controller = Controller(lib, secret=secret)
+            self.fleet = Fleet(lib, secret)
+            self.controller = self.fleet.get("main")
+            self.ai = Panel(self.fleet, container)
+            self.publication.camera_name = self.fleet.info["main"]["name"]
+            self.publications = {"main": self.publication}
         except BaseException:
             self.server_close()
             raise
@@ -125,7 +132,9 @@ class Console(ThreadingHTTPServer):
 
     def close(self):
         self.server_close()
-        self.controller.close()
+        self.fleet.signal_close()
+        self.ai.close()
+        self.fleet.close()
 
 
 class Handler(JournalHandler):
@@ -144,6 +153,25 @@ class Handler(JournalHandler):
     def respond(self, status, value, headers=None):
         self.reply(status, json.dumps(value, ensure_ascii=False).encode(), headers=headers)
 
+    def publication(self):
+        return getattr(self, "_pub", self.server.publication)
+
+    def scope_journal(self, route):
+        # Resolve only registered opaque IDs. Never derive a path from a request.
+        m = re.fullmatch(r"/c/(c[a-f0-9]{12})/(journal/.*|recordings/.*|api/video)", route)
+        if not m:
+            return False
+        key, rel = m.groups()
+        with self.server.fleet.lock:
+            ctrl = self.server.fleet.get(key)
+            if key not in self.server.publications:
+                self.server.publications[key] = Publication(
+                    ctrl.lib, True, self.server.fleet.info[key]["name"]
+                )
+            self._pub = self.server.publications[key]
+        self.path = "/" + rel.removeprefix("journal/")
+        return True
+
     def do_GET(self):
         route = self.path.split("?", 1)[0]
         if route == "/healthz":
@@ -157,7 +185,23 @@ class Handler(JournalHandler):
             return self.respond(200, {"mode": self.state(), "login": bool(self.server.access.path)})
         if not self.permitted():
             return
-        control = self.server.controller
+        try:
+            if route.startswith("/c/"):
+                if not self.scope_journal(route):
+                    return self.reply(404)
+                return super().do_GET()
+            if route == "/api/cameras":
+                return self.respond(200, {"cameras": self.server.fleet.listing()})
+            key = parse_qs(urlsplit(self.path).query, keep_blank_values=True).get(
+                "camera", ["main"]
+            )[0]
+            control = self.server.fleet.get(key)
+            if route == "/api/ai":
+                return self.respond(200, self.server.ai.status(key))
+        except InputError:
+            return self.reply(404)
+        except (OSError, ValueError, KeyError):
+            return self.respond(503, {"error": "暂时无法读取档案。"})
         if route == "/api/settings":
             return self.respond(200, control.config())
         if route == "/api/status":
@@ -184,9 +228,17 @@ class Handler(JournalHandler):
             or self.headers.get_content_type() != "application/json"
         ):
             return self.reply(403)
+        if self.path.startswith("/c/"):
+            if not self.permitted():
+                return
+            try:
+                if not self.path.endswith("/api/video") or not self.scope_journal(self.path):
+                    return self.reply(404)
+            except InputError:
+                return self.reply(404)
         if self.path == "/api/video":
             return super().do_POST()
-        if self.path != "/api/control":
+        if self.path not in ("/api/control", "/api/cameras", "/api/ai"):
             return self.reply(404)
         try:
             length = int(self.headers.get("Content-Length", 0))
@@ -196,7 +248,7 @@ class Handler(JournalHandler):
             if not isinstance(data, dict) or not isinstance(data.get("action"), str):
                 return self.reply(400)
             action = data.pop("action")
-            if action in ("login", "setup"):
+            if self.path == "/api/control" and action in ("login", "setup"):
                 token = self.server.access.enter(action, data.get("password"))
                 flags = "Path=/; HttpOnly; SameSite=Strict" + (
                     "; Secure" if scheme == "https" else ""
@@ -204,6 +256,23 @@ class Handler(JournalHandler):
                 return self.respond(200, {}, {"Set-Cookie": f"bv_session={token}; {flags}"})
             if not self.permitted():
                 return
+            key = data.pop("camera", "main")
+            if self.path == "/api/cameras":
+                with self.server.ai.lock:
+                    if action == "remove" and self.server.ai.current == key:
+                        raise InputError("请等待该摄像头的识别任务结束。")
+                    selected = self.server.fleet.change(action, key, data.get("name"))
+                    if action == "rename" and key in self.server.publications:
+                        self.server.publications[key].camera_name = self.server.fleet.info[key][
+                            "name"
+                        ]
+                    if action == "remove":
+                        self.server.ai.auto.pop(key, None)
+                        self.server.publications.pop(key, None)
+                return self.respond(200, {"id": selected, "cameras": self.server.fleet.listing()})
+            if self.path == "/api/ai":
+                self.server.ai.command(key, action, data)
+                return self.respond(200, self.server.ai.status(key))
             if action == "logout":
                 self.server.access.logout(self.headers.get("Cookie"))
                 return self.respond(
@@ -211,8 +280,25 @@ class Handler(JournalHandler):
                     {},
                     {"Set-Cookie": "bv_session=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict"},
                 )
-            self.server.controller.command(action, data)
-            return self.respond(200, self.server.controller.status())
+            with self.server.ai.lock:
+                ctrl = self.server.fleet.get(key)
+                saved = ctrl.config()
+                changed = action == "forget" or (
+                    action in ("save", "start")
+                    and any(
+                        data.get(field, default) != saved.get(field, default)
+                        for field, default in (
+                            ("host", ""),
+                            ("port", 554),
+                            ("path", ""),
+                            ("user", ""),
+                        )
+                    )
+                )
+                result = self.server.fleet.command(key, action, data)
+                if changed and key in self.server.ai.auto:
+                    self.server.ai.command(key, "pause", {})
+            return self.respond(200, result)
         except InputError as exc:
             self.respond(400, {"error": str(exc)})
         except (ValueError, TypeError, RecursionError, KeyError):
