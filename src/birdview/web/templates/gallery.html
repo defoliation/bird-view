@@ -17,12 +17,14 @@
 <section id="list" hidden></section>
 <section id="bin" hidden></section>
 <section id="stats" hidden>
-<div class="bar"><h2>每日统计</h2><div class="switch"><button id="longStats">停留超过 5 秒</button><button id="allStats">全部出现</button></div></div>
+<div class="bar"><h2>每日统计</h2><div class="tools" id="dayTools"><div class="switch"><button id="longStats">停留超过 5 秒</button><button id="allStats">全部出现</button></div></div></div>
 <p class="summary">同一档案每天只计一个个体。跨日停留按日分配秒数，次数计入到达日。各日的个体数不能直接相加。</p>
 <div id="allDays"><a href="全部出现.csv">导出全部出现</a><!--DAYS--></div>
 <div id="longDays" hidden><a href="每日统计.csv">导出超过 5 秒的停留</a><!--STAYS--></div>
-<div class="bar"><h2>出现明细</h2><div class="tools"><a href="档案总览.csv">档案总览</a> · <a href="来访明细.csv">出现明细</a></div></div>
+<div class="bar"><h2>出现明细</h2><div class="tools" id="detailTools"><a href="档案总览.csv">档案总览</a> · <a href="来访明细.csv">出现明细</a></div></div>
+<div id="visitRows">
 <!--DETAILS-->
+</div>
 </section>
 <footer>档案按外观归组，暂定档案可能是同一只鸟的不同来访。插画方便辨认，请以实拍为准。出现时间按本机录像估算，可能与水印相差数秒，只反映录到的画面。重叠录像只计一次，录像之间的空白不计时。</footer>
 <noscript>请使用允许本地脚本的浏览器查看个体和时间列表，或打开同目录的档案总览.csv。</noscript>
@@ -30,6 +32,7 @@
 <dialog id="player">
 <div class="row"><strong id="title"></strong><button id="close">关闭 ×</button></div>
 <video controls playsinline preload="metadata"></video>
+<div id="chapters" hidden><select id="chapter" aria-label="切换分段"></select><span class="gap" id="cut"></span><a id="downloadSeries">下载合并原片</a></div>
 <div class="row"><button id="prev">上一段</button><button id="begin">从头播放</button>
 <a id="source">原片</a><a id="mp4">打开 MP4</a><button id="next">下一段</button><button class="remove" id="removePlaying">删除视频</button></div>
 <small id="error" role="status"></small>

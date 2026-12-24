@@ -13,6 +13,39 @@ const groups={
   all:{label:'全部档案',title:'全部档案',ids:people}
 };
 const human=id=>profiles[id]?.name||id;
+// Join in capture order before sorting, even when the list is newest-first.
+function joinEntries(raw){
+  const groups=[];
+  for(const e of [...raw].sort((a,b)=>a.name.localeCompare(b.name))){
+    const last=groups[groups.length-1];
+    if(last && e.join?.previous===last[last.length-1].name)last.push(e);
+    else groups.push([e]);
+  }
+  return groups.map(group=>{
+    if(group.length===1)return group[0];
+    const parts=[],birds=[],seen=new Set();
+    let ms=0;
+    for(const e of group){
+      const skip=parts.length?e.join.skip:0;
+      const offset=(ms-skip)/1000;
+      parts.push({e,offset,begin:ms/1000,skip:skip/1000,gap:parts.length?e.join.gap:0});
+      for(const mark of e.birds){
+        if(seen.has(mark.key))continue;
+        seen.add(mark.key);
+        birds.push({...mark,at:Math.max(0,offset+mark.at)});
+      }
+      ms+=e.lengthMs-skip;
+    }
+    birds.sort((a,b)=>a.at-b.at);
+    const names=[...new Set(birds.filter(b=>b.long).map(b=>human(b.id)))];
+    const count=birds.filter(b=>!b.long).length;
+    if(count)names.push('短暂入镜 '+count+' 次');
+    return {...group[0],parts,birds,duration:ms/1000,label:names.join(' / ')||'未确认停留'};
+  });
+}
+const joined=joinEntries(entries);
+let splitView=false;
+const listing=()=>splitView?entries:joined;
 const clock=s=>[Math.floor(s/60),Math.floor(s%60)].map(x=>String(x).padStart(2,'0')).join(':');
 function lengthText(n){
   if(!n)return '仅一帧';
@@ -32,6 +65,53 @@ function anchor(parent,text,href,cls){
   const el=build('a',parent,text,cls);el.href=href;return el;
 }
 function pressed(el,on){el.setAttribute('aria-pressed',String(on))}
+// The file viewer can have storage disabled. In that case keep choices in this tab.
+const orderChoices={
+  profiles:['个体档案','末次出现','首次出现'],
+  time:['全部录像','录像时间'],
+  clips:['个体录像','录像时间'],
+  days:['每日统计','日期'],
+  details:['出现明细','出现时间'],
+  trash:['回收站','删除时间','录像时间']
+};
+const preferences={};
+const prefKey=scope=>'birdview.order.'+scope;
+function choicesFor(scope){
+  const [,primary,other]=orderChoices[scope];
+  const choices=[['desc',primary+' · 最新在前'],['asc',primary+' · 最早在前']];
+  if(other)choices.push(['other-desc',other+' · 最新在前'],['other-asc',other+' · 最早在前']);
+  return choices;
+}
+for(const scope of Object.keys(orderChoices)){
+  preferences[scope]='desc';
+  try{
+    const stored=window.localStorage.getItem(prefKey(scope));
+    if(choicesFor(scope).some(([value])=>value===stored))preferences[scope]=stored;
+  }catch{}
+}
+function sortControl(parent,scope,onChange){
+  const select=build('select',parent,'','time-sort');
+  select.setAttribute('aria-label',orderChoices[scope][0]+'排序');
+  for(const [value,label] of choicesFor(scope))select.add(new Option(label,value));
+  select.value=preferences[scope];
+  select.onchange=()=>{
+    preferences[scope]=select.value;
+    try{window.localStorage.setItem(prefKey(scope),select.value)}catch{}
+    onChange();
+  };
+  return select;
+}
+function newest(scope){return preferences[scope].endsWith('desc')}
+function ordered(rows,scope,primary,other=primary){
+  const value=preferences[scope].startsWith('other-')?other:primary;
+  const direction=newest(scope)?-1:1;
+  // Numeric recording starts or fixed-width local YYYY-MM-DD HH:mm:ss strings.
+  // A copy preserves original data and keeps tied keys in a stable order.
+  return Array.from(rows).sort((a,b)=>{
+    const x=value(a),y=value(b);
+    return x===y?0:x<y?-direction:direction;
+  });
+}
 function binLink(el){anchor(el,'回收站 · '+Object.keys(trash.items).length,'#trash','filter')}
 function cover(parent,id,detail){
   const p=profiles[id],box=build('div',parent,'','cover');
@@ -93,6 +173,7 @@ function cards(){
   const bar=build('div',home,'','bar');
   const heading=build('h2',bar);
   const tools=build('div',bar,'','tools');
+  sortControl(tools,'profiles',()=>filter(pending));
   const review=button(tools,'个体暂定 '+provisional.length,()=>filter(!pending),'filter');
   function switchAll(real){
     people.forEach(id=>mode.set(id,real));cards();
@@ -118,7 +199,7 @@ function cards(){
     summary.textContent=description+'点名字查看档案与鉴别依据。个体暂定表示可能与其他档案重复。';
     grid.replaceChildren();
     if(!ids.length)build('p',grid,'暂无符合条件的档案。');
-    for(const id of ids){
+    for(const id of ordered(ids,'profiles',id=>profiles[id].last,id=>profiles[id].first)){
       const p=profiles[id];
       const card=build('article',grid);
       cover(card,id,false);
@@ -127,7 +208,7 @@ function cards(){
       timestamps(info,p);
       const count=build('div',info,'','count numbers');
       build('span',count,p.days+' 天 · '+p.total+' 次 · '+lengthText(p.seconds));
-      build('b',count,entries.filter(e=>e.birds.some(b=>b.id===id)).length+' 段录像 →');
+      build('b',count,listing().filter(e=>e.birds.some(b=>b.id===id)).length+' 段录像 →');
     }
   }
   filter(pending);
@@ -164,7 +245,7 @@ function profileDetail(id){
     build('span',axis,h%4===0||h===23?String(h).padStart(2,'0'):'');
   });
   const days=build('div',pattern,'','days');
-  for(const [date,[n,sec]] of Object.entries(p.byDay).reverse()){
+  for(const [date,[n,sec]] of ordered(Object.entries(p.byDay),'clips',row=>row[0])){
     build('span',days,date+'　'+n+' 次 · '+lengthText(sec),'chip');
   }
 }
@@ -172,28 +253,53 @@ function startAt(e){
   const bird=e.birds.find(b=>b.id===person)||e.birds.find(b=>b.long);
   return Math.max(0,(bird?bird.at:e.jump)-.65);
 }
-function play(i,at){
+let playingPart=null;
+function play(i,at,partNumber){
   const e=items[i];
   if(!e)return;
   index=i;
+  const target=at??startAt(e);
+  const parts=e.parts||[{e,offset:0,begin:0,skip:0,gap:0}];
+  let j=partNumber??0;
+  if(partNumber===undefined)while(j+1<parts.length && parts[j+1].begin<=target)j++;
+  const part=parts[j],src=part.e;
+  playingPart=src;
+  byId('chapters').hidden=!e.parts;
+  const chapter=byId('chapter');
+  chapter.replaceChildren();
+  parts.forEach((p,k)=>chapter.add(new Option((k+1)+' / '+parts.length+'　'+p.e.time+
+    (p.gap?'　缺约 '+p.gap+' 秒':''),String(k))));
+  chapter.value=String(j);
+  chapter.onchange=()=>play(i,undefined,Number(chapter.value));
+  byId('cut').textContent=part.gap?'此处缺少约 '+part.gap+' 秒，已跳过':
+    part.skip?'已跳过 '+part.skip+' 秒重复画面':parts.some(p=>p.gap)?'含时间缺口，详见分段':'自动连播';
+  byId('downloadSeries').hidden=!e.combined?.path;
+  byId('downloadSeries').href=e.combined?.path||'';
+  byId('removePlaying').textContent=e.parts?'删除当前分段':'删除视频';
+  byId('source').textContent=e.parts?'本段原片':'原片';
+  byId('mp4').textContent=e.parts?'本段 MP4':'打开 MP4';
   byId('title').textContent=e.date+'　'+e.time+'　·　'+e.label;
   byId('prev').disabled=i===0;
   byId('next').disabled=i===items.length-1;
   byId('error').textContent='';
-  byId('source').hidden=!e.original;
-  byId('source').href=e.original||'';
-  byId('mp4').href=e.media;
+  byId('source').hidden=!src.original;
+  byId('source').href=src.original||'';
+  byId('mp4').href=src.media;
   if(!dialog.open)dialog.showModal();
-  video.onloadedmetadata=()=>{video.currentTime=Math.min(at??startAt(e),Math.max(0,video.duration-.1))};
+  const seek=partNumber===undefined?Math.max(part.skip,target-part.offset):part.skip;
+  video.onloadedmetadata=()=>{
+    video.currentTime=Math.min(seek,Math.max(0,video.duration-.05));
+    video.play().catch(()=>{if(playingPart===src && dialog.open)byId('error').textContent='请点播放继续。'});
+  };
+  video.onended=()=>{if(dialog.open && !manage.open && playingPart===src && j+1<parts.length)play(i,undefined,j+1)};
   video.onerror=()=>{byId('error').textContent='浏览器无法播放，请打开 MP4 或原片。'};
-  video.src=e.media;
-  video.play().catch(()=>{});
+  video.src=src.media;
 }
 byId('next').onclick=()=>play(index+1);
 byId('prev').onclick=()=>play(index-1);
-byId('begin').onclick=()=>{video.currentTime=0;video.play().catch(()=>{})};
+byId('begin').onclick=()=>play(index,0);
 byId('close').onclick=()=>dialog.close();
-dialog.onclose=()=>{video.pause();video.onerror=null;video.onloadedmetadata=null;video.removeAttribute('src');video.load()};
+dialog.onclose=()=>{video.pause();video.onerror=null;video.onended=null;video.onloadedmetadata=null;video.removeAttribute('src');video.load()};
 
 const manage=byId('manage');
 let actionTarget=null;
@@ -236,7 +342,7 @@ async function ask(e,action){
     byId('confirm').disabled=false;
   }catch{information('无法连接档案服务，请刷新重试。')}
 }
-byId('removePlaying').onclick=()=>ask(items[index],'trash');
+byId('removePlaying').onclick=()=>ask(playingPart,'trash');
 byId('cancel').onclick=()=>manage.close();
 manage.oncancel=event=>{if(submitting)event.preventDefault()};
 manage.onclose=()=>{actionTarget=null;byId('pin').value=''};
@@ -266,9 +372,11 @@ function recycle(){
   const bin=byId('bin');bin.replaceChildren();
   const bar=build('div',bin,'','bar');
   build('h2',bar,'视频回收站');
-  anchor(bar,'← 返回全部录像','#time');
+  const tools=build('div',bar,'','tools');
+  sortControl(tools,'trash',recycle);
+  anchor(tools,'← 返回全部录像','#time');
   build('p',bin,'回收站中的视频不计入档案和统计。原片与预览仍保存在本机，可随时恢复。','summary');
-  const deleted=Object.values(trash.items).sort((a,b)=>b.removed.localeCompare(a.removed));
+  const deleted=ordered(Object.values(trash.items),'trash',e=>e.removed,e=>e.date+' '+e.time);
   if(!deleted.length)build('p',bin,'回收站为空。');
   for(const e of deleted){
     const row=build('div',bin,'','row trash-row'),text=build('div',row);
@@ -279,9 +387,10 @@ function recycle(){
 }
 function marks(body,e,i){
   if(!e.birds.length){build('small',body,'未形成连续记录');return}
-  const brief=e.birds.filter(b=>!b.long);
+  const marksByTime=ordered(e.birds,person?'clips':'time',b=>b.at);
+  const brief=marksByTime.filter(b=>!b.long);
   const jumpTo=b=>play(i,Math.max(0,b.at-(b.long ? .3 : 1)));
-  for(const b of e.birds.filter(b=>b.long)){
+  for(const b of marksByTime.filter(b=>b.long)){
     button(body,human(b.id)+'　'+clock(b.at),()=>jumpTo(b),b.id===person?'jump active':'jump');
   }
   if(!brief.length)return;
@@ -299,6 +408,19 @@ function marks(body,e,i){
   if(brief.length>1)build('small',more,'同一只鸟可能多次入镜。');
 }
 
+// Reorder existing rows, retaining expanded details and both statistics modes.
+function orderStats(scope){
+  const containers=scope==='days'?document.querySelectorAll('#stats tbody'):[byId('visitRows')];
+  for(const container of containers){
+    const width=scope==='days'?10:19;
+    const rows=ordered(container.children,scope,row=>row.firstElementChild.textContent.trim().slice(0,width));
+    container.replaceChildren(...rows);
+  }
+}
+for(const [scope,parent] of [['days','dayTools'],['details','detailTools']]){
+  sortControl(byId(parent),scope,()=>orderStats(scope));
+  orderStats(scope);
+}
 function showStats(onlyLong){
   byId('allDays').hidden=onlyLong;byId('longDays').hidden=!onlyLong;
   byId('stats').className=onlyLong?'stays-only':'';
@@ -329,16 +451,20 @@ function render(){
   }
   if(list.hidden)return;
   if(person)profileDetail(person);
-  const all=person?entries.filter(e=>e.birds.some(b=>b.id===person)).reverse():entries;
+  const scope=person?'clips':'time';
+  const all=ordered(person?listing().filter(e=>e.birds.some(b=>b.id===person)):listing(),scope,e=>e.start);
   items=all.filter(e=>!dateFilter||e.date===dateFilter);
   const top=build('div',list,'','bar');
   build('h2',top,(time?'全部鸟类录像':human(person)+'的录像')+' · '+items.length+' 段');
-  const select=build('select',top);select.setAttribute('aria-label','筛选日期');
+  const tools=build('div',top,'','tools');
+  button(tools,splitView?'合并播放':'查看原始分段',()=>{splitView=!splitView;render()},'filter');
+  const select=build('select',tools);select.setAttribute('aria-label','筛选日期');
   select.add(new Option('全部日期',''));
   for(const d of new Set(all.map(e=>e.date)))select.add(new Option(d,d));
   select.value=dateFilter;select.onchange=()=>{dateFilter=select.value;render()};
-  binLink(top);
-  build('small',list,time?'从早到晚 · 停留超过 5 秒的单独显示。展开短暂入镜可看截图，次数不代表鸟的只数。':'从新到旧 · 点击录像直接播放对应个体。一次来访可能跨多段录像。');
+  sortControl(tools,scope,render);
+  binLink(tools);
+  build('small',list,time?'停留超过 5 秒的单独显示。展开短暂入镜可看截图，次数不代表鸟的只数。':'点击录像直接播放对应个体。一次来访可能跨多段录像。');
   let day='',grid;
   if(!items.length)build('p',list,'暂无相关录像。');
   items.forEach((e,i)=>{
@@ -353,8 +479,17 @@ function render(){
     cover.onclick=()=>play(i);
     const body=build('div',card,'','jumps'),row=build('div',body,'','row');
     build('strong',row,e.time);
-    const remove=button(row,'删除',()=>ask(e,'trash'),'remove');
-    remove.setAttribute('aria-label','删除 '+e.date+' '+e.time+' 的视频');
+    if(e.parts){
+      const gaps=e.parts.filter(p=>p.gap);
+      build('span',row,e.parts.length+' 段合并'+(gaps.length?' · '+gaps.length+' 处缺口':' · 连续'),gaps.length?'gap':'chip');
+      const actions=build('div',body,null,'series');
+      if(e.combined?.path)anchor(actions,'下载合并原片',e.combined.path);
+      button(actions,'从头连播',()=>play(i,0),'jump');
+      if(gaps.length)build('small',body,gaps.map(p=>clock(p.begin)+' 处缺约 '+p.gap+' 秒').join(' · '),'gap');
+    }else{
+      const remove=button(row,'删除',()=>ask(e,'trash'),'remove');
+      remove.setAttribute('aria-label','删除 '+e.date+' '+e.time+' 的视频');
+    }
     marks(body,e,i);
   });
 }

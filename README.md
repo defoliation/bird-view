@@ -2,7 +2,7 @@
 
 [English](README.en.md)　·　[Windows 安装](#windows)　·　[Docker 部署](#docker)　·　[更新日志](CHANGELOG.md)　·　[参与贡献](CONTRIBUTING.md)
 
-![BirdView 0.1.3，Windows x64、Docker amd64、Python 3.12+、AGPL-3.0-only](docs/images/platforms.svg)
+![BirdView 0.1.4，Windows x64、Docker amd64、Python 3.12+、AGPL-3.0-only](docs/images/platforms.svg)
 
 **把一台 RTSP 摄像头变成观鸟相机。** 鸟儿在窗外停下时，BirdView 会保存来访前后的录像。你可以翻看每只鸟的照片，回放它落下的那一刻，或查查它最常在几点出现。
 
@@ -14,13 +14,13 @@
 
 ## 从这里开始
 
-**0.1.3 是本地候选版，尚未在 GitHub 发布。** 已有发行包时按下表选择。只有源码时可[用 Docker 构建](#docker)或[直接运行 Python](#开发者从源码启动)。
+**0.1.4 是本地候选版，尚未在 GitHub 发布。** 已有发行包时按下表选择。只有源码时可[用 Docker 构建](#docker)或[直接运行 Python](#开发者从源码启动)。
 
 | 使用环境 | 要找的文件 | 第一步 |
 | --- | --- | --- |
-| Windows 电脑 | `BirdView-Setup-0.1.3-x64.exe` | [双击安装](#windows)，打开「窗台来客」 |
-| Linux 主机或 NAS（amd64） | `BirdView-Docker-0.1.3-linux-amd64.tar` 和配套的 `compose.yaml` | [导入离线镜像](#docker) |
-| 开发和二次开发 | `BirdView-Source-0.1.3.zip` 或本仓库 | [准备开发环境](CONTRIBUTING.md) |
+| Windows 电脑 | `BirdView-Setup-0.1.4-x64.exe` | [双击安装](#windows)，打开「窗台来客」 |
+| Linux 主机或 NAS（amd64） | `BirdView-Docker-0.1.4-linux-amd64.tar` 和配套的 `compose.yaml` | [导入离线镜像](#docker) |
+| 开发和二次开发 | `BirdView-Source-0.1.4.zip` 或本仓库 | [准备开发环境](CONTRIBUTING.md) |
 
 Windows 安装包和 Docker 离线镜像都已内置模型。预览版安装程序尚未签名，使用前请核对来源和 `SHA256SUMS.txt`。每个实例监测一台摄像头，请为不同实例分配独立的数据目录、端口和卷。
 
@@ -33,7 +33,7 @@ Windows 安装包和 Docker 离线镜像都已内置模型。预览版安装程�
 在离线包的 `Docker` 目录执行以下命令。
 
 ~~~sh
-docker load -i BirdView-Docker-0.1.3-linux-amd64.tar
+docker load -i BirdView-Docker-0.1.4-linux-amd64.tar
 docker compose up -d
 ~~~
 
@@ -50,6 +50,13 @@ docker compose up -d
 5. 确认有鸟停留后，程序会尽量保留出现前和离开后各约 10 秒。等待录像和后台分析结束，点击「鸟类档案」回看。
 
 监测时「隐藏画面」只影响当前页面。控制台短暂断连会提示正在重连，超过 3 秒没有新帧便隐藏旧画面。待机和停止时会立即清屏。
+
+## 0.1.4 的录像和回放
+
+- 鸟低头或暂时识别不到时，程序会对比它刚才所在的位置、局部画面和先前背景。每次有效检出后，画面最多辅助追踪 60 秒。失去支持后继续录像约 10 秒。
+- 在本版本的资料库运行 `birdview scan` 或启动后台扫描，可自动检查历史片段。确认重叠后，程序会跳过重复帧并生成带章节的合并原片，保留每一份原始录像。
+- 网页默认合并展示，点击「从头连播」或选择分段。「查看原始分段」可以逐段管理。复核过的时间缺口会标出缺失秒数，不会生成缺失画面。
+- 录像和档案等列表可切换时间顺序，偏好保存在当前浏览器。同一浏览器更换访问地址或端口后可能需要重新选择。
 
 ## 翻看窗台来访记录
 
@@ -75,13 +82,13 @@ Windows 默认使用 `%LOCALAPPDATA%\BirdView`。运行 `birdview init` 可显�
 
 | 子目录 | 内容 |
 | --- | --- |
-| `recordings` | 无声原始录像 |
+| `recordings` | 无声原始录像，合并件和清单在 `合并录像/` |
 | `journal` | 生成的网页、报表、视频预览、实拍图和插画 |
 | `settings` | 保存的设备设置、控制台密码校验值及可选人工校正 |
 | `state` | 索引、特征、识别任务、回收站状态和锁 |
 | `models` | 源码运行时的模型。安装包和离线镜像另有内置模型目录 |
 
-预览保留原片分辨率，可能比原片大。可用空间低于 2 GiB 会停止录像。回收站只改变可见性，不释放空间。请保护和备份整个数据目录。当前版本没有自动清理或导入旧数据的功能。
+预览保留原片分辨率，可能比原片大。合并件另外占用空间。详见[合并规则与缺口复核](docs/library.md#录像合并与复核)。可用空间低于 2 GiB 会停止录像。回收站只改变可见性，不释放空间。请保护和备份整个数据目录。当前版本没有自动清理或导入旧数据的功能。
 
 ## 常用命令
 

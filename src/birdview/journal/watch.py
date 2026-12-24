@@ -15,7 +15,8 @@ from birdview.detection.detector import Detector
 from birdview.journal.catalog import describe, register
 from birdview.journal.report import stamp
 from birdview.journal.reviews import matching_reviews
-from birdview.journal.trash import EDITION, publish
+from birdview.journal.trash import EDITION, publish, trash_state
+from birdview.media.join import build as build_joined
 from birdview.media.video import preview, video_entry
 from birdview.recognition.profiles import train
 from birdview.recognition.tracking import visits_from
@@ -180,6 +181,14 @@ def update(library, progress=lambda text: None):
                 reference_clip=models[who].get("reference_clip", models[who]["source"]),
             )
     videos = gallery(records, visits, files, folder, progress, failures, profiles)
+    try:
+        build_joined(videos, files, library, trash_state(library.state)["items"], progress)
+    except (OSError, RuntimeError, ValueError, TypeError, AttributeError, KeyError) as exc:
+        # Missing space or malformed review data must not hide standalone clips.
+        for video in videos:
+            video.pop("join", None)
+            video.pop("combined", None)
+        failures.append("合并录像 " + type(exc).__name__)
     dates = {stamp(r["start"])[:10] for r in records.values()}
     return publish(profiles, visits, videos, dates, records, files, cache.parent, folder), failures
 

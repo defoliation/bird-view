@@ -74,6 +74,7 @@ src/birdview/journal/reviews.py
 src/birdview/journal/trash.py
 src/birdview/journal/watch.py
 src/birdview/media/__init__.py
+src/birdview/media/join.py
 src/birdview/media/video.py
 src/birdview/recognition/__init__.py
 src/birdview/recognition/appearance.py
@@ -104,6 +105,7 @@ tests/gallery.cjs
 tests/test_automation.py
 tests/test_console.py
 tests/test_continuity.py
+tests/test_join.py
 tests/test_library.py
 tests/test_media.py
 tests/test_monitor_preview.py

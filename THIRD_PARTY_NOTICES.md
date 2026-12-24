@@ -19,8 +19,8 @@ Windows 安装包使用 [PyInstaller](https://pyinstaller.org/) 和 [NSIS](https
 
 ## 随包许可与对应源码
 
-- BirdView 自有代码的完整源码在同版本的 `BirdView-Source-0.1.3.zip`。Windows 安装后在 `_internal/licenses` 查看许可，容器内在 `/opt/birdview-licenses` 查看。`inventory.json` 列出组件版本及每份文件的 SHA-256。Linux 基础系统的版权声明还保留在 `/usr/share/doc` 等系统目录中。
+- BirdView 自有代码的完整源码在同版本的 `BirdView-Source-0.1.4.zip`。Windows 安装后在 `_internal/licenses` 查看许可，容器内在 `/opt/birdview-licenses` 查看。`inventory.json` 列出组件版本及每份文件的 SHA-256。Linux 基础系统的版权声明还保留在 `/usr/share/doc` 等系统目录中。
 - 打包时从实际安装的 Python 分发包复制 LICENSE、COPYING、NOTICE、第三方声明等原始文件。Windows 另附 Python、Tcl/Tk、PyInstaller、NSIS 的相关文本。上游文本中的作者、联系方式和网址属于各自项目的原始署名。
 - PyAV 19.1.0 使用 [pyav-ffmpeg 9.1-2](https://github.com/PyAV-Org/pyav-ffmpeg/tree/9.1-2) 的 FFmpeg 9.1，涉及 x264、x265 等编解码组件。Linux 版 OpenCV 的构建配方使用 FFmpeg 9.0.2。Windows 安装包排除了 OpenCV 可选的 FFmpeg 视频插件。BirdView 通过 PyAV 读取和写入视频。
-- `BirdView-Media-Sources-0.1.3.zip` 收录 FFmpeg、x264、x265、相关依赖源码和上游构建脚本、补丁。归档内的 `media-sources.json` 逐项列出来源和摘要，和代码库 `scripts/media-sources.json` 一致。详见 [FFmpeg 分发说明](https://ffmpeg.org/legal.html)。
+- `BirdView-Media-Sources-0.1.4.zip` 收录 FFmpeg、x264、x265、相关依赖源码和上游构建脚本、补丁。归档内的 `media-sources.json` 逐项列出来源和摘要，和代码库 `scripts/media-sources.json` 一致。详见 [FFmpeg 分发说明](https://ffmpeg.org/legal.html)。
 - 第三方内容保留各自条款。发布时将同版本应用源码、媒体源码、许可档案及校验清单与可执行文件放在同一下载位置。更换平台、运行库、模型或编译选项后，应重新核对各组件的来源与分发条件。

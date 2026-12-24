@@ -24,7 +24,10 @@ TYPES = {
 ASSET = re.compile(
     r'["\x27]((?:视频/bird_\d{8}_\d{6}_\d{6}\.(?:mp4|jpg)|画面/bird_\d{8}_\d{6}_\d{6}_\d+\.\d+\.jpg|插画/[A-Z0-9]+\.(?:svg|png)))["\x27]'
 )
-ORIGINAL = re.compile(r'"\.\./recordings/(bird_\d{8}_\d{6}_\d{6}\.mkv)"')
+# Merged originals inherit the same opt-in download policy as individual MKVs.
+ORIGINAL = re.compile(
+    r'"\.\./recordings/((?:bird_\d{8}_\d{6}_\d{6}|合并录像/\d{8}_\d{6}-\d{6}_(?:连续|含缺口)_[a-f0-9]{12})\.mkv)"'
+)
 TABLES = ("每日统计.csv", "全部出现.csv", "档案总览.csv", "来访明细.csv")
 
 

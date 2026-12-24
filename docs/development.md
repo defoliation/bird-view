@@ -41,6 +41,10 @@ flowchart TD
 
 确认停留后，录像器从预录区间起点附近的可解码关键帧开始，把原始视频包直接封装为 MKV，省去实时重编码。写入期间使用 `.part` 后缀，正常收尾后改为 `.mkv`。[后台扫描器](../src/birdview/journal/watch.py)只处理已完成且文件名符合约定的录像。文件大小和修改时间都没变时，扫描器会复用已有的检测缓存。
 
+[画面辅助追踪](../src/birdview/detection/stay.py)只延长已有录像。检测时取 192×108 灰度图，在最近几个目标区域检查局部纹理和位移。强检出或有效停留可更新参考，弱匹配不能无限延长 60 秒的追踪窗口。相似背景可能误延长，快速移动或遮挡仍可能造成分段。
+
+[合并模块](../src/birdview/media/join.py)检查相邻原片的视频包和修改时间，写入临时 MKV，复查章节数、包数、内容摘要和时间戳后才发布。仅分段预览参与连播，网页下载使用合并原片。扫描不会调用云端识种。
+
 [预览转码](../src/birdview/media/video.py)默认用 libx264 生成与原片分辨率相同的 H.264 MP4，方便浏览器播放和拖动进度条。转码会额外占用 CPU 和磁盘，预览文件也可能比原片大。排查存储占用时应同时查看 `recordings/` 和 `journal/视频/`。
 
 ### 三种识别分别回答什么问题
@@ -118,8 +122,8 @@ RUN python -c "from pathlib import Path; from birdview.core.models import MANIFE
 在 Linux amd64 构建环境中从上述临时目录执行以下命令。离线版使用同一应用程序和权重，构建环境及具体分层可能不同。
 
 ~~~shell
-docker build -t birdview:0.1.3-amd64 .
-docker save -o BirdView-Docker-0.1.3-linux-amd64.tar birdview:0.1.3-amd64
+docker build -t birdview:0.1.4-amd64 .
+docker save -o BirdView-Docker-0.1.4-linux-amd64.tar birdview:0.1.4-amd64
 ~~~
 
 配套的 `compose.offline.yaml` 在交付目录中命名为 `compose.yaml`。发布前请独立验证安装、播放、重启及模型校验，并逐项核对第三方许可和版本。
@@ -128,4 +132,4 @@ docker save -o BirdView-Docker-0.1.3-linux-amd64.tar birdview:0.1.3-amd64
 
 `scripts/collect_licenses.py` 在两种打包流程内生成组件版本和许可哈希清单。缺少所需许可时构建中止。Windows 的 Tcl 运行时若未附许可，脚本仅接受与其精确补丁版本相符的上游文本。
 
-`python -B scripts/media_sources.py ../BirdView-Media-Sources-0.1.3.zip` 从锁定地址下载对应源码并逐项核对摘要。已有本地缓存可追加 `--cache` 和缓存目录以离线运行。更新依赖时需同步更新源文件清单、许可正文及其校验值，再从干净工作树重新构建和验证。
+`python -B scripts/media_sources.py ../BirdView-Media-Sources-0.1.4.zip` 从锁定地址下载对应源码并逐项核对摘要。已有本地缓存可追加 `--cache` 和缓存目录以离线运行。更新依赖时需同步更新源文件清单、许可正文及其校验值，再从干净工作树重新构建和验证。

@@ -17,6 +17,10 @@ nav a:hover:not([aria-current]),.filter:hover,dialog button:hover{background:#e3
 .refresh{font-size:13px;padding:6px 0 6px 12px}
 .bar{justify-content:space-between;margin:25px 0 17px}
 .tools{gap:7px}.summary{margin-bottom:19px;color:var(--muted);font-size:14px}
+.time-sort{cursor:pointer;color:var(--ink);font-variant-numeric:tabular-nums;max-width:100%;min-height:36px}
+.time-sort:hover{border-color:#94ada1}
+.time-sort:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+.bar .tools{row-gap:9px}
 .groups{margin:0 0 12px;gap:8px}
 .groups a{display:inline-flex;align-items:center;gap:7px;text-decoration:none}
 .groups a[aria-current]{background:var(--ink);color:white;border-color:var(--ink)}
@@ -94,3 +98,8 @@ dialog .row{padding:12px 16px}button:disabled{opacity:.45;cursor:default}
 [hidden]{display:none!important}
 @media(max-width:940px){.cards,.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.record{grid-template-columns:1fr 1.3fr}.record .notes{padding:18px}.metrics{grid-template-columns:1fr 1fr}}
 @media(max-width:680px){main{padding:17px 13px}.cards,.grid,.record{grid-template-columns:1fr}nav a,.filter,select{padding:6px 11px;font-size:14px}.refresh{padding-left:6px}h1{font-size:27px}.panel{padding:16px}.hours,.axis{gap:2px}.bin{font-size:11px;height:24px}.record .notes{padding:14px 16px}.bar{margin:17px 0 12px}dialog button{padding:4px 8px}.item{padding:13px 16px}}
+#chapters{padding:0 16px 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#chapters[hidden]{display:none}
+.gap{color:var(--amber);font-size:13px}
+.series{padding:6px 0;font-size:13px;color:var(--muted)}
+.series a{display:inline-block;margin-right:12px}

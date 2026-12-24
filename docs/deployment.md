@@ -1,4 +1,4 @@
-# 窗台来客 0.1.3 · 安装和使用
+# 窗台来客 0.1.4 · 安装和使用
 
 两种方式任选其一。Windows 安装版适合个人电脑，Docker 版适合需要持续运行的 Linux 主机或 NAS。每个实例监测一台支持 RTSP 的摄像头。两个实例各自管理自己的录像和档案，不要让它们共用同一数据目录。
 
@@ -6,7 +6,7 @@
 
 ## Windows x64
 
-1. 双击 `BirdView-Setup-0.1.3-x64.exe`，核对版本与许可，使用默认的当前用户安装目录。开发预览安装包尚未签名，使用前请核对来源及 SHA-256。
+1. 双击 `BirdView-Setup-0.1.4-x64.exe`，核对版本与许可，使用默认的当前用户安装目录。开发预览安装包尚未签名，使用前请核对来源及 SHA-256。
 2. 从桌面或开始菜单打开「窗台来客」。浏览器会自动打开本机摄像头控制台。若关闭了网页，点击小窗口的「打开控制台」即可重新打开。
 3. 按下方说明完成连接。关闭浏览器后仍可监测，最小化小窗口即可。点击「退出」或关闭小窗口将停止监测并收尾当前录像。
 4. 数据默认放在 `%LOCALAPPDATA%\BirdView`。安装和数据目录彼此独立。卸载前先退出应用，卸载不删除用户数据。首次使用无需安装 Python、Node.js 或下载模型。
@@ -16,7 +16,7 @@
 需要 Docker Engine 及 Compose。打开交付目录里的 `Docker` 文件夹，在该目录执行以下命令。离线交付文件夹中的 `compose.yaml` 对应源码里的 `compose.offline.yaml`。
 
 ~~~shell
-docker load -i BirdView-Docker-0.1.3-linux-amd64.tar
+docker load -i BirdView-Docker-0.1.4-linux-amd64.tar
 docker compose up -d
 docker compose ps
 ~~~

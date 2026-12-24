@@ -178,6 +178,78 @@ class Integration(TestCase):
             self.assertEqual(bool(read(self.lib.state / "visits.json")), bool(revision))
         self.assertEqual(hashlib.sha256(self.clip.read_bytes()).digest(), digest)
 
+    def test_joined_publication_and_trash(self):
+        import os
+        from datetime import datetime, timedelta
+        from urllib.parse import quote
+
+        from birdview.media.join import inspect, packets
+
+        # Replace only the disposable fixture with three slices from one
+        # synthetic stream. The first two overlap. The third has a gap.
+        self.clip.unlink()
+        source = self.lib.root / "sample.mkv"
+        paths = []
+        for start, end, closed in [(0, 180, 18), (150, 230, 23), (100, 205, 39)]:
+            when = datetime(2020, 1, 1) + timedelta(seconds=closed - 1)
+            path = self.lib.recordings / when.strftime("bird_%Y%m%d_%H%M%S_%f.mkv")
+            with av.open(str(source)) as src, av.open(str(path), "w") as dst:
+                track = dst.add_stream_from_template(src.streams.video[0])
+                for j, q in enumerate(packets(src)):
+                    if start <= j < end:
+                        q.pts = q.dts = (j - start) * 100
+                        q.stream = track
+                        dst.mux(q)
+            stamp = datetime(2020, 1, 1).timestamp() + closed
+            os.utime(path, (stamp, stamp))
+            paths.append(path)
+        before = [hashlib.sha256(p.read_bytes()).digest() for p in paths]
+        self.assertFalse(update(self.lib)[1])
+        videos = read(self.lib.state / EDITION)["videos"]
+        self.assertEqual(len(videos), 3)
+        self.assertEqual(
+            videos[1].get("join", {}).get("count"), 30, [(v["time"], v.get("join")) for v in videos]
+        )
+        self.assertNotIn("join", videos[2])
+        keys = [inspect(p)["head"][0] for p in paths[1:]]
+        review = {paths[2].name: {"previous": paths[1].name, "keys": keys}}
+        (self.lib.settings / "join_review.json").write_text(json.dumps(review), encoding="utf8")
+        self.assertFalse(update(self.lib)[1])
+        videos = read(self.lib.state / EDITION)["videos"]
+        self.assertEqual(videos[2]["join"]["gap"], 5.5)
+        path = videos[0]["combined"]["path"]
+        merged = self.lib.journal / path
+        mtime = merged.stat().st_mtime_ns
+        with av.open(str(merged)) as stream:
+            self.assertEqual(len(stream.chapters()), 3)
+            self.assertEqual(len(list(stream.decode(video=0))), 335)
+        self.assertFalse(update(self.lib)[1])
+        self.assertEqual(merged.stat().st_mtime_ns, mtime)
+        self.assertEqual(before, [hashlib.sha256(p.read_bytes()).digest() for p in paths])
+        local = self.server()
+        restricted = self.server(shared=True)
+        auth = {"Authorization": "Basic " + base64.b64encode(b"bird:test-view").decode()}
+        url = quote(path[2:])
+        self.assertEqual(self.request(restricted, url, auth)[0], 404)
+        self.assertNotIn(b"../recordings/", self.request(restricted, "/", auth)[1])
+        self.assertEqual(
+            self.request(local, url, {"Range": "bytes=0-7"}), (206, merged.read_bytes()[:8])
+        )
+        if shutil.which("node"):
+            result = subprocess.run(
+                ["node", str(Path(__file__).with_name("gallery.cjs")), str(self.page), "joins"],
+                capture_output=True,
+                check=False,
+                timeout=20,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertEqual(change(self.lib, "trash", paths[1].name, 0), 200)
+        self.assertEqual(self.request(local, url)[0], 404)
+        self.assertNotIn(paths[1].name, self.page.read_text("utf8").split("const trash=")[0])
+        self.assertTrue(merged.exists())
+        self.assertEqual(change(self.lib, "restore", paths[1].name, 1), 200)
+        self.assertEqual(self.request(local, url)[0], 200)
+
     def test_rollback(self):
         before = self.page.read_bytes()
         with (

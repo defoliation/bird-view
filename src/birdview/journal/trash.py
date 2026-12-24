@@ -124,7 +124,12 @@ def visible(edition, removed):
         brief = sum(not b["long"] for b in marks)
         if brief:
             main.append(f"短暂入镜 {brief} 次")
-        videos.append(dict(e, birds=marks, label=" / ".join(main) or "未确认停留"))
+        entry = dict(e, birds=marks, label=" / ".join(main) or "未确认停留")
+        if e.get("join", {}).get("previous") in removed:
+            entry.pop("join", None)
+        if any(n in removed for n in e.get("combined", {}).get("names", [])):
+            entry.pop("combined", None)
+        videos.append(entry)
     return profiles, visits, videos
 
 
