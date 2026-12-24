@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "birdview-journal"
+version = "0.1.3"
+description = "Local-first RTSP bird recorder and field journal"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/*.txt"]
+dependencies = [
+    "av>=19.1,<20",
+    "numpy>=2,<3",
+    "onnxruntime>=1.32,<2",
+    "opencv-python-headless>=4.10,<6",
+    "Pillow>=11,<14",
+]
+
+[project.scripts]
+birdview = "birdview.__main__:main"
+
+[project.gui-scripts]
+birdview-desktop = "birdview.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/birdview"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/birdview", "/.github", "/CONTRIBUTING.md", "/CHANGELOG.md", "/requirements-dev.txt", "/licenses", "/tests", "/scripts", "/docs", "/README.md", "/README.en.md", "/SECURITY.md", "/LICENSE", "/THIRD_PARTY_NOTICES.md", "/requirements-tested.txt", "/pyproject.toml", "/.gitignore", "/.gitattributes", "/.dockerignore", "/Dockerfile", "/compose.yaml", "/compose.offline.yaml", "/packaging/windows"]
+
+[tool.hatch.build]
+exclude = ["**/__pycache__", "**/*.pyc", "**/*.onnx", "**/*.mkv", "**/*.jpg", "**/*.mp4", "**/*.npz", "**/*.part", "**/*.csv", "**/*.log", "**/.env*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

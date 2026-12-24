@@ -1,0 +1,24 @@
+services:
+  birdview:
+    build: .
+    image: birdview:local
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 60s
+    ports:
+      - "127.0.0.1:${BIRDVIEW_PORT:-8787}:8787"
+    environment:
+      ORT_DISABLE_TELEMETRY: "1"
+      BIRDVIEW_ORIGIN: "http://localhost:${BIRDVIEW_PORT:-8787}"
+      TZ: "${TZ:-Asia/Shanghai}"
+    volumes:
+      - birdview-data:/data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+volumes:
+  birdview-data:

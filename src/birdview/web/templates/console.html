@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>窗台来客 · 摄像头</title>
+<link rel="stylesheet" href="/console.css">
+<script src="/console.js" defer></script>
+</head>
+<body>
+<header><nav>
+<div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#185a49"/><path d="M7 33q12-3 15-15c2-7 10-9 14-2l6 3-6 2Q32 36 17 33l-7 4z" fill="#fff8e6"/><path d="M13 31q7-3 10-9l8 1q-5 10-18 8" fill="#b6c992"/><circle cx="31" cy="17" r="1.6" fill="#17372f"/></svg>窗台来客</div>
+<div id="links" hidden><a class="active" href="/">摄像头</a><a id="archive" href="/journal" target="_blank" rel="noopener">鸟类档案 <span>↗</span></a></div>
+<button id="logout" hidden>退出登录</button>
+</nav></header>
+<main>
+<div id="loading" role="status">正在连接控制台…</div>
+<form id="access" class="card" hidden>
+<div class="eyebrow">BIRDVIEW</div><h1 id="accessTitle">登录控制台</h1>
+<p id="accessInfo"></p>
+<label>控制台管理密码<input id="admin" type="password" required minlength="10" maxlength="128" autocomplete="current-password"></label>
+<label id="repeatLabel">再次输入管理密码<input id="repeat" type="password" autocomplete="new-password"></label>
+<p id="loginNotice" role="alert"></p><button class="primary" id="enter">登录</button>
+</form>
+<section id="console" hidden>
+<div class="pagehead"><div><h1>摄像头设置</h1><p>连接一台 RTSP 摄像头，记录窗外的每次来访。</p></div><div class="badge" id="badge"><i></i><span>待连接</span></div></div>
+<div class="layout">
+<form id="config" class="card">
+<div class="row title"><h2>设备连接</h2><button type="button" class="link" id="forget" hidden>清除已存设置</button></div>
+<fieldset id="connection">
+<div class="pair address">
+<label>主机地址<input required id="host" placeholder="摄像头 IP 或主机名" spellcheck="false" maxlength="253" autocomplete="off"></label>
+<label>端口<input required id="port" type="number" min="1" max="65535" value="554"></label>
+</div>
+<label>取流路径<input id="path" required value="/stream1" list="presets" spellcheck="false" autocomplete="off" maxlength="512"></label>
+<datalist id="presets"><option value="/stream1">常用主码流</option><option value="/stream2">常用子码流</option><option value="/Streaming/Channels/101">通道 1 主码流</option><option value="/cam/realmonitor?channel=1&amp;subtype=0">通道 1 主码流</option></datalist>
+<div class="pair"><label>设备账号<input id="user" placeholder="可选" maxlength="128" autocomplete="off"></label>
+<label>设备密码<input id="password" type="password" maxlength="512" placeholder="仅本次连接" autocomplete="off"></label></div>
+<p class="hint" id="secretHint">保存地址、路径、账号和监测选项。密码仅用于本次连接。</p>
+<hr>
+<div class="row title"><h2>按光线启停</h2><label class="toggle"><input type="checkbox" id="light" checked aria-label="按光线启停"><span></span></label></div>
+<div id="levelRow"><div class="row"><label for="level">开启亮度</label><output id="brightness" for="level">65</output></div><input type="range" min="9" max="255" value="65" id="level" aria-label="开启亮度"></div>
+<p class="hint" id="lightHint"></p>
+<label id="autoRow" hidden><input type="checkbox" id="autostart"> 容器重启后自动监测</label>
+</fieldset>
+<div class="pair actions">
+<button type="button" id="save">保存设置</button><button class="primary" id="test">测试连接</button>
+</div>
+</form>
+<div class="right">
+<section class="card view">
+<div class="row title"><h2>摄像头画面</h2><button id="preview" class="link">实时预览</button></div>
+<div class="screen">
+<svg id="landscape" viewBox="0 0 720 405" role="img" aria-label="等待摄像头画面的鸟与枝叶插画">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#e0ebdf"/><stop offset="1" stop-color="#f6eed4"/></linearGradient>
+<g id="leaf"><path d="M0 0 Q7-28 44-20 Q29 6 0 0" fill="currentColor"/><path d="M0 0L32-16" stroke="#eef0d9" stroke-opacity=".5" fill="none"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h720v405H0z"/><circle cx="553" cy="92" r="45" fill="#fff4cf"/>
+<path fill="#d3dfcb" d="M0 171Q111 123 278 198T540 172T720 132V405H0Z"/>
+<path fill="#bdd2bd" d="M0 151Q131 222 289 239T550 205T720 173V405H0Z"/>
+<path fill="#99b9a4" d="M0 218Q120 184 293 267Q480 325 720 209V405H0Z"/>
+<path fill="#789d88" d="M0 302Q110 235 270 286T489 325T720 251V405H0Z"/>
+<g fill="none" stroke="#425f50" stroke-linecap="round"><path d="M-15 291 Q132 214 289 218 T505 201" stroke-width="9"/><path d="M79 253Q168 215 180 118 M109 241Q190 226 264 271 M452 211Q480 200 502 152" stroke-width="4"/></g>
+<g color="#668e6c"><use href="#leaf" transform="translate(174 151) rotate(-36) scale(1.6)"/><use href="#leaf" transform="translate(166 178) scale(-1.4,1.4) rotate(43)"/><use href="#leaf" transform="translate(149 206) rotate(-9) scale(1.5)"/><use href="#leaf" transform="translate(215 245) rotate(63) scale(1.6)"/><use href="#leaf" transform="translate(485 182) rotate(-36) scale(1.3)"/></g>
+<g color="#91a969"><use href="#leaf" transform="translate(157 191) rotate(12)"/><use href="#leaf" transform="translate(189 236) rotate(112) scale(1.1)"/><use href="#leaf" transform="translate(462 210) rotate(-12) scale(1.5)"/></g>
+<g stroke="#493f2c" stroke-width="4" stroke-linecap="round" fill="none"><path d="M342 194l-9 23h-9m42-24 7 24h10"/></g>
+<path fill="#34544b" d="M317 176l-69 38 61-12-39 27 68-29Z"/>
+<path fill="#faf5db" d="M296 184q24-20 42-54a40 40 0 0 1 74 20q-2 56-56 57-42 2-60-23"/>
+<path fill="#e6a356" d="M363 137q20-15 49 0c6 35-17 64-52 68q19-32 3-68"/>
+<path fill="#243f39" d="M335 139q14-60 68-28l13 15-34 5q-15-2-14 17l-28-2Z"/>
+<path fill="#4c7062" d="M365 144Q320 119 283 194q44 3 80-23l13-18Z"/>
+<path fill="#80a492" d="M306 175q14-38 55-25-14 20-55 25"/>
+<path d="M305 184q24 0 42-13" stroke="#bccc9b" stroke-width="4" fill="none" stroke-linecap="round"/>
+<circle cx="392" cy="123" r="6" fill="#fbf3ca"/><circle cx="393" cy="123" r="4" fill="#122922"/><path d="M412 125l20 8-19 4Z" fill="#4d4630"/>
+<g color="#486f59"><use href="#leaf" transform="translate(740 38) scale(-2.6,2.6) rotate(48)"/><use href="#leaf" transform="translate(726 83) scale(-2,2) rotate(100)"/><use href="#leaf" transform="translate(0 68) rotate(45) scale(2)"/></g>
+</svg>
+<div id="waiting">测试连接后，画面会显示在这里</div>
+<img id="still" alt="摄像头画面" hidden>
+</div>
+<div id="message" role="status" aria-live="polite"></div>
+</section>
+<section class="card monitor">
+<div class="row title"><div><h2>自动录像</h2><p>确认停留后，保留出现前和离开后各约 10 秒。</p></div><button id="start" class="primary">开始监测</button></div>
+<div class="row meta"><span id="model"></span><button id="models" class="link" hidden>下载模型 · 95 MiB</button><span id="journal"></span></div>
+</section>
+</div>
+</div>
+</section>
+</main>
+</body></html>

@@ -1,0 +1,118 @@
+{
+  "AMF-headers-v1.5.3.tar.gz": {
+    "sha256": "0f521ad98041f8001147cded4a660127f18b1c27a801a5cd691bda1fa48381be",
+    "url": "https://github.com/GPUOpen-LibrariesAndSDKs/AMF/releases/download/v1.5.3/AMF-headers-v1.5.3.tar.gz"
+  },
+  "SVT-AV1-v4.3.0.tar.bz2": {
+    "sha256": "9223ce06e6172ad41357ed23b3b00f036e03794b86b0e20ea9ccb3f648b8955d",
+    "url": "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.bz2"
+  },
+  "alsa-lib-1.2.16.1.tar.bz2": {
+    "sha256": "f740db7f488255944ffd4428416ee3390a96742856916433df468c281436480e",
+    "url": "https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2"
+  },
+  "bwlame-v4.1.0.tar.gz": {
+    "sha256": "f07647a8db7cf511cb6a82e69483bc3c1ad87355995a74193801029c368cb45c",
+    "url": "https://github.com/basswood-io/bwlame/archive/refs/tags/v4.1.0.tar.gz"
+  },
+  "dav1d-1.5.5.tar.bz2": {
+    "sha256": "afc5378daba30eafd11d7b4f0ec863270d7b175f38393a2e1e0ff76f3a45c8b9",
+    "url": "https://code.videolan.org/videolan/dav1d/-/archive/1.5.5/dav1d-1.5.5.tar.bz2"
+  },
+  "ffmpeg-9.0.2.tar.xz": {
+    "sha256": "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e",
+    "url": "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz"
+  },
+  "ffmpeg-9.1.tar.xz": {
+    "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433",
+    "url": "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"
+  },
+  "freetype-2.15.0.tar.xz": {
+    "sha256": "93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5",
+    "url": "https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz"
+  },
+  "fribidi-1.0.18.tar.xz": {
+    "sha256": "1de5e8073d035388b71d0b2d452b1da1f8caeea8a7702997b401fe1b6250727f",
+    "url": "https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz"
+  },
+  "gmp-6.3.0.tar.xz": {
+    "sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+    "url": "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz"
+  },
+  "gnutls-3.8.14.tar.xz": {
+    "sha256": "7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a",
+    "url": "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.14.tar.xz"
+  },
+  "harfbuzz-15.2.0.tar.xz": {
+    "sha256": "e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb",
+    "url": "https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz"
+  },
+  "libass-0.17.5.tar.xz": {
+    "sha256": "2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc",
+    "url": "https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz"
+  },
+  "libtasn1-4.21.0.tar.gz": {
+    "sha256": "1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87",
+    "url": "https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz"
+  },
+  "libunibreak-8.0.1.tar.gz": {
+    "sha256": "ac0dcc96c395bc86ff7f86f6b91d8b45bc8c39db775f3f1e73f947a11520737b",
+    "url": "https://github.com/adah1972/libunibreak/releases/download/libunibreak_8_0_1/libunibreak-8.0.1.tar.gz"
+  },
+  "libunistring-1.5.tar.gz": {
+    "sha256": "5b0ecd46cbf225375f20ab4056197e66a7ac590e2684c069af407ae3383c9d81",
+    "url": "https://ftp.gnu.org/gnu/libunistring/libunistring-1.5.tar.gz"
+  },
+  "libvpl-v2.17.0.tar.gz": {
+    "sha256": "4de3e2faf1e8307fb282e4a43f443191810f6a6b0a484fffa7995ba1c814c6ec",
+    "url": "https://github.com/intel/libvpl/archive/refs/tags/v2.17.0.tar.gz"
+  },
+  "libvpx-v1.17.0.tar.gz": {
+    "sha256": "1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a",
+    "url": "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz"
+  },
+  "libwebp-v1.6.0.tar.gz": {
+    "sha256": "93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136",
+    "url": "https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz"
+  },
+  "nasm-3.02.tar.xz": {
+    "sha256": "87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d",
+    "url": "https://www.nasm.us/pub/nasm/releasebuilds/3.02/nasm-3.02.tar.xz"
+  },
+  "nettle-4.0.tar.gz": {
+    "sha256": "3addbc00da01846b232fb3bc453538ea5468da43033f21bb345cb1e9073f5094",
+    "url": "https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz"
+  },
+  "nv-codec-headers-n13.0.19.1.tar.gz": {
+    "sha256": "c293161bd92dac53f2f8fab08abcd4f96773c3644a57b23c2260b4be2311ab2f",
+    "url": "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/n13.0.19.1.tar.gz"
+  },
+  "opencv-python-95.tar.gz": {
+    "sha256": "46ea292eca19af3a89cfe5874fe47ff239be1a6c3bdcbd76ce0895f87f779d90",
+    "url": "https://codeload.github.com/opencv/opencv-python/tar.gz/refs/tags/95"
+  },
+  "opus-1.6.1.tar.gz": {
+    "sha256": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1",
+    "url": "https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz"
+  },
+  "pyav-19.1.0.tar.gz": {
+    "sha256": "3b49e08e73f85017131129a3919d7b8c0d4861ad272c58fb027b17d14dffdecb",
+    "url": "https://codeload.github.com/PyAV-Org/PyAV/tar.gz/refs/tags/v19.1.0"
+  },
+  "pyav-ffmpeg-9.1-2.tar.gz": {
+    "sha256": "005fb9ca395f61159f79fe8ddb0d6483ba4ddbe3fba0bf9dcc7d1cc4e111cbb1",
+    "url": "https://codeload.github.com/PyAV-Org/pyav-ffmpeg/tar.gz/refs/tags/9.1-2"
+  },
+  "vmaf-v3.2.1.tar.gz": {
+    "sha256": "5df7386911bc15fd1ca783132528748d219768ae4fc5f8e0b61184f041648092",
+    "url": "https://github.com/Netflix/vmaf/archive/refs/tags/v3.2.1.tar.gz"
+  },
+  "x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee.tar.bz2": {
+    "sha256": "f05c59f2e83d494c36307025dca2d3afc6b4d185f3a3453d06cc4fecd7094057",
+    "url": "https://code.videolan.org/videolan/x264/-/archive/0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee/x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee.tar.bz2"
+  },
+  "x265_4.3.tar.gz": {
+    "sha256": "83c53e4c8bbb8f1e33ed59e10a7d621d1d7801ca853910c3eb41f038b8ffb121",
+    "url": "https://github.com/Multicorewareinc/x265/releases/download/4.3/x265_4.3.tar.gz"
+  }
+}

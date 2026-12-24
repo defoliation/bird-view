@@ -1,0 +1,37 @@
+name: 功能建议
+description: 提出具体的观鸟使用场景或交互改进
+title: "[建议] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **这是公开表单。** 不要粘贴摄像头地址、完整 RTSP 链接、账号、密码、密钥、二维码、实拍或原始日志。
+        请用文字和合成示例描述问题。涉及敏感信息时请先查看 SECURITY.md。
+
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 遇到了什么问题？
+      description: 请描述你想完成的任务，以及现有流程中不方便的地方。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 希望怎样改进？
+      description: 最好举一个能验证改进效果的例子。
+    validations:
+      required: true
+  - type: textarea
+    id: tradeoffs
+    attributes:
+      label: 其他考虑（可选）
+      description: 例如离线运行、存储、性能、隐私或已经试过的替代办法。
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 公开内容确认
+      options:
+        - label: 已检查标题和正文，不含设备地址、凭据、私人画面或其他个人信息。
+          required: true

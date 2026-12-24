@@ -1,0 +1,68 @@
+name: CI
+"on":
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  ORT_DISABLE_TELEMETRY: "1"
+
+jobs:
+  verify:
+    name: Tests / ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install test tools
+        run: 'python -m pip install --only-binary=:all: -r requirements-dev.txt'
+      - name: Check source inventory, privacy, style, templates and behavior
+        run: python -B scripts/verify.py
+      - name: Build and test Python packages
+        run: python -B scripts/package.py python --output "${{ runner.temp }}/birdview-ci-python"
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Compose manifests
+        run: |
+          docker compose -f compose.yaml config --quiet
+          docker compose -f compose.offline.yaml config --quiet
+      - name: Build the source image
+        run: docker build -t birdview:ci .
+      - name: Start a disposable offline console
+        run: |
+          docker run --rm --network none --entrypoint python birdview:ci -c '
+          from urllib.request import urlopen
+          from birdview.core.paths import Library
+          from birdview.web.console import running
+          with running(Library.current().ensure(), container=True, bind="127.0.0.1") as srv:
+              assert b"console.js" in urlopen(srv.url, timeout=4).read()
+              assert b"setup" in urlopen(srv.url + "api/access", timeout=4).read()
+          '

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>窗台来客 · 鸟类观察档案</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+<header>
+<div class="heading"><span class="brand"><svg width="31" height="31" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true"><path d="M3 29c9-1 12-14 16-18 5-5 12-4 14 1l6 3-6 1C30 30 22 33 12 30l-9 4 3-4ZM26 13a1.7 1.7 0 1 0 3.4 0 1.7 1.7 0 1 0-3.4 0ZM12 28q13 0 14-9Q18 24 12 28Z" fill-rule="evenodd"/></svg></span>
+<div><h1>窗台来客</h1><small>鸟类观察档案　·　<!--UPDATED--> 更新</small></div></div>
+<nav><a href="#profiles">按个体</a><a href="#time">按时间</a><a href="#stats">每日统计</a><button class="refresh" id="refresh">↻ 刷新</button></nav>
+</header>
+<section id="profiles"></section>
+<section id="list" hidden></section>
+<section id="bin" hidden></section>
+<section id="stats" hidden>
+<div class="bar"><h2>每日统计</h2><div class="switch"><button id="longStats">停留超过 5 秒</button><button id="allStats">全部出现</button></div></div>
+<p class="summary">同一档案每天只计一个个体。跨日停留按日分配秒数，次数计入到达日。各日的个体数不能直接相加。</p>
+<div id="allDays"><a href="全部出现.csv">导出全部出现</a><!--DAYS--></div>
+<div id="longDays" hidden><a href="每日统计.csv">导出超过 5 秒的停留</a><!--STAYS--></div>
+<div class="bar"><h2>出现明细</h2><div class="tools"><a href="档案总览.csv">档案总览</a> · <a href="来访明细.csv">出现明细</a></div></div>
+<!--DETAILS-->
+</section>
+<footer>档案按外观归组，暂定档案可能是同一只鸟的不同来访。插画方便辨认，请以实拍为准。出现时间按本机录像估算，可能与水印相差数秒，只反映录到的画面。重叠录像只计一次，录像之间的空白不计时。</footer>
+<noscript>请使用允许本地脚本的浏览器查看个体和时间列表，或打开同目录的档案总览.csv。</noscript>
+</main>
+<dialog id="player">
+<div class="row"><strong id="title"></strong><button id="close">关闭 ×</button></div>
+<video controls playsinline preload="metadata"></video>
+<div class="row"><button id="prev">上一段</button><button id="begin">从头播放</button>
+<a id="source">原片</a><a id="mp4">打开 MP4</a><button id="next">下一段</button><button class="remove" id="removePlaying">删除视频</button></div>
+<small id="error" role="status"></small>
+</dialog>
+<dialog id="manage" aria-labelledby="actionTitle">
+<h2 id="actionTitle"></h2><p id="which"></p><p id="effect" class="muted"></p>
+<label id="access" hidden>视频管理码
+<input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="8 位数字">
+<small>请在运行共享服务的电脑上查看本次管理码。</small>
+</label>
+<div id="notice" role="status"></div>
+<div class="row"><button id="cancel" autofocus>取消</button><button id="confirm"></button></div>
+</dialog>
+<script>/*SCRIPT*/</script></body></html>

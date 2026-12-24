@@ -1,0 +1,67 @@
+name: Build candidates
+"on":
+  workflow_dispatch:
+    inputs:
+      retain_artifacts:
+        description: 保存候选包到本次 Actions 运行（默认只验证，不保存）
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  ORT_DISABLE_TELEMETRY: "1"
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: checks
+    name: Candidate / ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: python, os: ubuntu-latest}
+          - {target: media, os: ubuntu-latest}
+          - {target: windows, os: windows-latest}
+          - {target: docker, os: ubuntu-latest}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.15"
+      - name: Install build tools
+        run: 'python -m pip install --only-binary=:all: -r requirements-dev.txt'
+      - name: Prepare verified NSIS
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'nsis.7z'
+          $dir = Join-Path $env:RUNNER_TEMP 'nsis'
+          Invoke-WebRequest 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z' -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne '9877DF902530F96357D13A7A31AE2B9DF67F48B11FFC9A1700A7C961574EC5FA') { throw 'NSIS digest mismatch' }
+          & 7z x $archive "-o$dir" -y
+          if ($LASTEXITCODE) { throw 'NSIS extraction failed' }
+          Join-Path $dir 'Bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Build the selected target in a fresh directory
+        run: python -B scripts/package.py ${{ matrix.target }} --output "${{ runner.temp }}/birdview-candidate"
+      - name: Retain checked files only on explicit request
+        if: inputs.retain_artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: birdview-${{ matrix.target }}-${{ github.sha }}
+          path: ${{ runner.temp }}/birdview-candidate/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

@@ -1,0 +1,16 @@
+{
+  "bird.onnx": {
+    "url": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.onnx",
+    "sha256": "634279b40c07c6391472c51ad45b81ebc48706a9a1fe72dd3396322acd0c053b",
+    "size": 10930182,
+    "source": "Ultralytics YOLO11n",
+    "license": "AGPL-3.0"
+  },
+  "dinov2-small.onnx": {
+    "url": "https://huggingface.co/onnx-community/dinov2-small/resolve/8b1f705a3a7f6f062f6bdd21986c1583d3ef105d/onnx/model.onnx",
+    "sha256": "f22797eabf810a75e41de68d378541ebea372122b25c4ce3ef25ff618250c20a",
+    "size": 88532934,
+    "source": "onnx-community/dinov2-small",
+    "upstream_license": "Apache-2.0"
+  }
+}

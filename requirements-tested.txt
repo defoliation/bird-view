@@ -1,0 +1,6 @@
+# Direct dependencies verified with CPython 3.13 on Windows x64.
+av==19.1.0
+numpy==2.5.3
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95
+Pillow==13.0.0
