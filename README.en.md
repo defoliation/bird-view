@@ -10,7 +10,7 @@
 
 ## Get started
 
-Version **0.1.5** is a local release candidate. No GitHub release has been published yet. Verify the checksums in `SHA256SUMS.txt` before installation. Monitor multiple cameras in one console. Separate instances must have their own ports and data directories.
+[Download BirdView 0.1.5 for Windows or Docker](https://github.com/defoliation/bird-view/releases/tag/v0.1.5). Verify the checksums in `SHA256SUMS.txt` before installation. Monitor multiple cameras in one console. Separate instances must have their own ports and data directories.
 
 ### Windows
 
