@@ -113,3 +113,16 @@ button.primary.danger:hover{background:#ffe1d5;color:#862c18}
 .device[aria-pressed=true]:hover{background:#124a3b}
 .device[aria-pressed=true] small{color:#ecfff4}
 .device:focus-visible,.sectionTabs a:focus-visible{outline-offset:4px}
+
+select{font:inherit;color:var(--ink);background:#fcfdfa;border:1px solid #cddbd1;border-radius:9px;min-width:0;padding:8px 10px}
+select:focus-visible{outline:3px solid #64ad8a;outline-offset:2px}
+.rememberLine{margin-top:14px;flex-wrap:wrap}
+.rememberLine input,#autoRow input{margin:0 5px 0 0;vertical-align:middle}
+#forgetPassword{color:#9a4027;font-size:13px}
+.planField{margin-top:14px}
+.planField select{display:block;width:100%;margin-top:5px}
+#planSummary:not(:empty){font-size:14px;padding:12px 14px;border-radius:10px;background:#edf5eb;margin-top:12px;line-height:1.8;white-space:pre-line;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#planSummary.error{background:#fff3e9;color:#943d25}
+#clockPanel input{min-width:0}
+@media(min-width:961px){.right{position:sticky;top:15px}}
+@media(max-width:780px){#planMode{max-width:60%}.planField{font-size:14px}}

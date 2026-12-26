@@ -122,8 +122,8 @@ RUN python -c "from pathlib import Path; from birdview.core.models import MANIFE
 在 Linux amd64 构建环境中从上述临时目录执行以下命令。离线版使用同一应用程序和权重，构建环境及具体分层可能不同。
 
 ~~~shell
-docker build -t birdview:0.1.5-amd64 .
-docker save -o BirdView-Docker-0.1.5-linux-amd64.tar birdview:0.1.5-amd64
+docker build -t birdview:0.1.6-amd64 .
+docker save -o BirdView-Docker-0.1.6-linux-amd64.tar birdview:0.1.6-amd64
 ~~~
 
 配套的 `compose.offline.yaml` 在交付目录中命名为 `compose.yaml`。发布前请独立验证安装、播放、重启及模型校验，并逐项核对第三方许可和版本。
@@ -132,4 +132,4 @@ docker save -o BirdView-Docker-0.1.5-linux-amd64.tar birdview:0.1.5-amd64
 
 `scripts/collect_licenses.py` 在两种打包流程内生成组件版本和许可哈希清单。缺少所需许可时构建中止。Windows 的 Tcl 运行时若未附许可，脚本仅接受与其精确补丁版本相符的上游文本。
 
-`python -B scripts/media_sources.py ../BirdView-Media-Sources-0.1.5.zip` 从锁定地址下载对应源码并逐项核对摘要。已有本地缓存可追加 `--cache` 和缓存目录以离线运行。更新依赖时需同步更新源文件清单、许可正文及其校验值，再从干净工作树重新构建和验证。
+`python -B scripts/media_sources.py ../BirdView-Media-Sources-0.1.6.zip` 从锁定地址下载对应源码并逐项核对摘要。已有本地缓存可追加 `--cache` 和缓存目录以离线运行。更新依赖时需同步更新源文件清单、许可正文及其校验值，再从干净工作树重新构建和验证。

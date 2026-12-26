@@ -5,10 +5,12 @@ import json
 import re
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import av
 
+from birdview.camera import schedule, vault
 from birdview.camera.preview import preview
 from birdview.camera.rtsp import Camera, monitor
 from birdview.core.models import MANIFEST, install, verified
@@ -52,6 +54,10 @@ class Controller:
         self.lib = library
         self.secret = Path(secret) if secret else None
         self.file = library.settings / "camera.json"
+        self.device_id = library.root.name if model_owner else "main"
+        self.vault_root = model_owner.lib.root if model_owner else library.root
+        self.has_password = bool(self._raw().get("sealed"))
+        self.plan = None
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.quit = threading.Event()
@@ -76,11 +82,14 @@ class Controller:
             name="journal",
         )
         self.watcher.start()
-        if self.config().get("autostart") and self.secret:
+        saved = self.config()
+        if saved.get("autostart"):
             try:
-                self.command("start", self.config())
-            except (InputError, OSError):
-                self.note = "自动监测未启动，请检查模型和挂载的摄像头密码文件。"
+                if not (self.secret or self.has_password):
+                    raise InputError("自动监测未启动，请先保存设备密码。")
+                self.command("start", saved, restoring=True)
+            except (InputError, OSError) as exc:
+                self.note = str(exc) if isinstance(exc, InputError) else "无法读取摄像头设置。"
                 self.error = True
 
     @property
@@ -91,18 +100,97 @@ class Controller:
     def ready(self, value):
         self._ready = value
 
-    def config(self):
+    def _raw(self):
         try:
             raw = optional(self.file)
-            if not isinstance(raw, dict):
-                return {}
-            return {
-                k: raw[k]
-                for k in ("host", "port", "user", "path", "light", "level", "autostart")
-                if k in raw
-            }
+            return raw if isinstance(raw, dict) else {}
         except (OSError, ValueError):
             return {}
+
+    def config(self):
+        raw = self._raw()
+        # The API never returns a password, ciphertext or key material.
+        return {
+            k: raw[k]
+            for k in (
+                "host",
+                "port",
+                "user",
+                "path",
+                "light",
+                "level",
+                "autostart",
+                "schedule",
+                "remember",
+            )
+            if k in raw
+        }
+
+    @staticmethod
+    def _same_target(camera, raw):
+        return all(raw.get(k) == getattr(camera, k) for k in ("host", "path", "port", "user"))
+
+    def _connect_password(self, camera, raw):
+        if camera.password:
+            return camera
+        if raw.get("sealed") or self.secret:
+            if not self._same_target(camera, raw):
+                raise InputError("连接信息已变化。请重新输入此设备的密码。")
+            if raw.get("sealed"):
+                try:
+                    password = vault.unseal(raw["sealed"], camera, self.device_id, self.vault_root)
+                except vault.VaultError as exc:
+                    raise InputError(str(exc)) from None
+            else:
+                try:
+                    password = self.secret.read_text("utf8").rstrip("\r\n")
+                except (OSError, ValueError):
+                    raise InputError("无法读取摄像头密码文件。") from None
+            camera = replace(camera, password=password)
+        return camera
+
+    def _save(self, camera, level, plan, msg, raw):
+        query = camera.path.partition("?")[2]
+        if "%" in camera.path or (
+            "?" in camera.path
+            and not re.fullmatch(
+                r"(?i)(?:channel|subtype|stream|profile)=\d+(?:&(?:channel|subtype|stream|profile)=\d+)*",
+                query,
+            )
+        ):
+            raise InputError("含查询参数或编码字段的路径仅供本次连接，不会保存。")
+        settings = {
+            "host": camera.host,
+            "port": camera.port,
+            "path": camera.path,
+            "user": camera.user,
+            "light": level is not None,
+            "level": msg.get("level", 65),
+            "autostart": msg.get("autostart", False),
+        }
+        if plan is not None:
+            settings["schedule"] = plan
+        remember = msg.get("remember", bool(raw.get("sealed")))
+        if "remember" in msg or raw.get("sealed"):
+            settings["remember"] = remember
+        if remember:
+            if camera.password:
+                try:
+                    settings["sealed"] = vault.seal(camera, self.device_id, self.vault_root)
+                except vault.VaultError as exc:
+                    raise InputError(str(exc)) from None
+            elif raw.get("sealed"):
+                if not self._same_target(camera, raw):
+                    raise InputError("连接信息已变化。请输入新密码或取消记住密码。")
+                settings["sealed"] = raw["sealed"]
+        if settings["autostart"] and not (self.secret or settings.get("sealed")):
+            raise InputError("启动后自动监测需要加密保存密码或挂载密码文件。")
+        atomic(self.file, json.dumps(settings, ensure_ascii=False))
+        self.has_password = bool(settings.get("sealed"))
+        self.note = (
+            "设置已保存，设备密码已加密。" if self.has_password else "设置已保存，未保存设备密码。"
+        )
+        self.error = False
 
     def _journal(self, text):
         if text.startswith(("识别 ", "转换 ")):
@@ -169,6 +257,11 @@ class Controller:
                 "ready": self.ready,
                 "journal": self.journal,
                 "secret": bool(self.secret),
+                "hasPassword": self.has_password,
+                "standby": self.mode == "start" and self.note.startswith("待机"),
+                "scheduled": bool(
+                    self.mode == "start" and self.plan and self.plan["mode"] in ("solar", "fixed")
+                ),
                 "saved": self.file.is_file(),
             }
 
@@ -202,7 +295,19 @@ class Controller:
                     raise ValueError()
                 message = "模型已校验，可以开始监测。"
             elif mode == "start":
-                monitor(camera, self.lib, self.stop, self.report, threshold, on_frame=self._observe)
+
+                def capture(gate):
+                    try:
+                        monitor(
+                            camera, self.lib, gate, self.report, threshold, on_frame=self._observe
+                        )
+                    finally:
+                        self._observe(None)
+
+                if self.plan and self.plan["mode"] in ("solar", "fixed"):
+                    schedule.run_schedule(self.plan, self.stop, self.report, capture)
+                else:
+                    capture(self.stop)
             else:
                 preview(camera, self.stop, self._show, snapshot=mode == "test")
                 if not self.frame and not self.stop.is_set():
@@ -230,7 +335,7 @@ class Controller:
                 self.error = failed
                 self.mode = "idle"
 
-    def command(self, action, msg):
+    def command(self, action, msg, *, restoring=False):
         with self.lock:
             if self.quit.is_set():
                 raise InputError("服务正在退出。")
@@ -248,7 +353,20 @@ class Controller:
                 return
             if self.mode != "idle":
                 raise InputError("请先停止当前任务。")
+            if action == "forget_password":
+                raw = self._raw()
+                if raw:
+                    raw.pop("sealed", None)
+                    raw.pop("password", None)
+                    raw.update(remember=False, autostart=False)
+                    atomic(self.file, json.dumps(raw, ensure_ascii=False))
+                self.has_password = False
+                self._clear_frame()
+                self.note = "已清除保存的密码和启动后自动监测选项。"
+                self.error = False
+                return
             if action == "forget":
+                self.has_password = False
                 self.file.unlink(missing_ok=True)
                 self._clear_frame()
                 self.note = "已清除本机保存的连接设置。"
@@ -257,44 +375,31 @@ class Controller:
             camera = level = None
             if action in ("save", "test", "preview", "start"):
                 camera, level = parse(msg)
-                if action == "save":
-                    query = camera.path.partition("?")[2]
-                    if "%" in camera.path or (
-                        "?" in camera.path
-                        and not re.fullmatch(
-                            r"(?i)(?:channel|subtype|stream|profile)=\d+(?:&(?:channel|subtype|stream|profile)=\d+)*",
-                            query,
-                        )
-                    ):
-                        raise InputError("含查询参数或编码字段的路径仅供本次连接，不会保存。")
-                    if msg.get("autostart") and not self.secret:
-                        raise InputError("自动监测需另行挂载密码文件。")
-                    settings = {
-                        "host": camera.host,
-                        "port": camera.port,
-                        "path": camera.path,
-                        "user": camera.user,
-                        "light": level is not None,
-                        "level": msg.get("level", 65),
-                        "autostart": msg.get("autostart", False),
-                    }
-                    atomic(self.file, json.dumps(settings, ensure_ascii=False))
-                    self.note = "设置已保存，密码未写入配置。"
-                    self.error = False
-                    return
+                raw = self._raw()
+                if type(msg.get("remember", False)) is not bool:
+                    raise InputError("记住密码选项无效。")
+                plan = None
+                if action in ("save", "start") and "schedule" in msg:
+                    try:
+                        plan = schedule.validate(msg["schedule"])
+                    except ValueError as exc:
+                        raise InputError(str(exc)) from None
+                    level = msg.get("level", 65) if plan["mode"] == "light" else None
                 if action == "start" and not self.ready:
                     raise InputError("请先安装检测模型。")
-                if self.secret and not camera.password:
-                    saved = self.config()
-                    if not all(
-                        saved.get(k) == getattr(camera, k) for k in ("host", "path", "port", "user")
-                    ):
-                        raise InputError("使用挂载密码前，请先保存并确认摄像头地址。")
-                    try:
-                        password = self.secret.read_text("utf8").rstrip("\r\n")
-                    except (OSError, ValueError) as exc:
-                        raise InputError("无法读取摄像头密码文件。") from exc
-                    camera, level = parse({**msg, "password": password})
+                if action == "save":
+                    self._save(camera, level, plan, msg, raw)
+                    return
+                if not camera.password and (msg.get("remember", True) or self.secret):
+                    source = raw if msg.get("remember", True) else {**raw, "sealed": None}
+                    resolved = self._connect_password(camera, source)
+                else:
+                    resolved = camera
+                if action == "start":
+                    if not restoring and (msg.get("remember") or msg.get("autostart")):
+                        self._save(camera, level, plan, msg, raw)
+                    self.plan = plan
+                camera = resolved
             elif action != "models":
                 raise InputError("未知操作。")
             self.stop.clear()

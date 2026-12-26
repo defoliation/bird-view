@@ -55,6 +55,8 @@ src/birdview/camera/controller.py
 src/birdview/camera/fleet.py
 src/birdview/camera/preview.py
 src/birdview/camera/rtsp.py
+src/birdview/camera/schedule.py
+src/birdview/camera/vault.py
 src/birdview/core/__init__.py
 src/birdview/core/inference.py
 src/birdview/core/models.json
@@ -114,6 +116,7 @@ tests/test_monitor_preview.py
 tests/test_pipeline.py
 tests/test_release.py
 tests/test_reviews.py
+tests/test_schedule.py
 tests/test_settings.py
 tests/test_species.py
 tests/test_tracking.py

@@ -18,7 +18,9 @@ PACKAGES = (
     "protobuf",
     "flatbuffers",
     "packaging",
-)
+    "astral",
+    "tzdata",
+) + (() if sys.platform == "win32" else ("cryptography", "cffi", "pycparser"))
 PATTERN = re.compile(
     r"^(license|copying|copyright|authors|thirdpartynotices|notice|privacy\.md)", re.IGNORECASE
 )

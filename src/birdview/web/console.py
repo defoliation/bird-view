@@ -14,6 +14,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from birdview.camera import schedule
 from birdview.camera.controller import InputError
 from birdview.camera.fleet import Fleet
 from birdview.core.storage import atomic, read, single_instance
@@ -190,6 +191,8 @@ class Handler(JournalHandler):
                 if not self.scope_journal(route):
                     return self.reply(404)
                 return super().do_GET()
+            if route == "/api/cities":
+                return self.respond(200, schedule.CITIES)
             if route == "/api/cameras":
                 return self.respond(200, {"cameras": self.server.fleet.listing()})
             key = parse_qs(urlsplit(self.path).query, keep_blank_values=True).get(
@@ -238,7 +241,7 @@ class Handler(JournalHandler):
                 return self.reply(404)
         if self.path == "/api/video":
             return super().do_POST()
-        if self.path not in ("/api/control", "/api/cameras", "/api/ai"):
+        if self.path not in ("/api/control", "/api/cameras", "/api/ai", "/api/schedule"):
             return self.reply(404)
         try:
             length = int(self.headers.get("Content-Length", 0))
@@ -257,6 +260,15 @@ class Handler(JournalHandler):
             if not self.permitted():
                 return
             key = data.pop("camera", "main")
+            if self.path == "/api/schedule":
+                self.server.fleet.get(key)
+                try:
+                    plan = schedule.validate(data.get("schedule"))
+                    if plan["mode"] not in ("solar", "fixed"):
+                        raise InputError("请选择定时模式。")
+                    return self.respond(200, schedule.describe(plan))
+                except ValueError as exc:
+                    raise InputError(str(exc)) from None
             if self.path == "/api/cameras":
                 with self.server.ai.lock:
                     if action == "remove" and self.server.ai.current == key:

@@ -32,10 +32,10 @@ function renderDevices(rows){
       continue;
     }
     ++count;
-    if(d.mode==='start')++on;
+    if(d.mode==='start'&&!d.standby)++on;
     b.className='device'+(d.error?' failed':d.mode==='start'?' running':'');
     b.setAttribute('aria-pressed',String(d.id===camera));
-    b.append(node('i'),node('span',d.name),node('small',d.error?'连接异常':d.recording?'录像中':d.mode==='idle'&&d.saved?'已配置':labels[d.mode]));
+    b.append(node('i'),node('span',d.name),node('small',d.error?'连接异常':d.standby?'待机':d.recording?'录像中':d.mode==='idle'&&d.saved?'已配置':labels[d.mode]));
     b.onclick=()=>{if(d.id!==camera)switchDevice(d.id)};
     list.append(b);
   }
@@ -84,13 +84,96 @@ async function changeDevice(action,key,name){
   }catch(err){el(el('editDevice').open?'deviceError':'fleetError').textContent=err.message;}
   finally{pending=false;refresh();}
 }
+let cities={},previewSeq=0,previewTimer,hasSavedPassword=false,mounted=false;
+const zoneDefault=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+function numberValue(id){
+  const value=el(id).value;
+  return value===''?null:Number(value);
+}
+function scheduleInfo(){
+  const plan={mode:el('planMode').value};
+  if(plan.mode==='solar'){
+    plan.city=el('city').value;
+    plan.before=numberValue('beforeSun');
+    plan.after=numberValue('afterSun');
+    if(plan.city==='custom'){
+      plan.city='';plan.lat=numberValue('latitude');plan.lon=numberValue('longitude');
+    }
+  }
+  if(plan.mode==='fixed'){
+    plan.start=el('fromTime').value;plan.end=el('toTime').value;
+  }
+  if(plan.mode==='fixed'||(plan.mode==='solar'&&!plan.city))plan.zone=el('zone').value.trim();
+  return plan;
+}
+function previewPlan(){
+  const seq=++previewSeq,plan=scheduleInfo(),panel=el('planSummary');
+  clearTimeout(previewTimer);
+  panel.classList.toggle('error',false);
+  if(!['solar','fixed'].includes(plan.mode)){panel.textContent='';return;}
+  if(plan.mode==='solar'&&(!plan.city&&(plan.lat==null||plan.lon==null))){
+    panel.textContent='选择城市或填写坐标后，可预览今天的监测时段。';return;
+  }
+  panel.textContent='正在计算监测时段…';
+  previewTimer=setTimeout(async()=>{
+    try{
+      const result=await request('/api/schedule',{action:'preview',camera,schedule:plan});
+      if(seq!==previewSeq)return;
+      panel.textContent=result.date+' · '+result.zone+'\n'+result.text.split(' · ').join('\n');
+    }catch(err){
+      if(seq!==previewSeq)return;
+      panel.classList.toggle('error',true);panel.textContent=err.message;
+    }
+  },220);
+}
+function updatePlan(){
+  const m=el('planMode').value,custom=el('city').value==='custom';
+  const solar=m==='solar',fixed=m==='fixed';
+  el('solarPanel').hidden=!solar;el('clockPanel').hidden=!fixed;
+  el('coords').hidden=!custom;el('zoneRow').hidden=!(fixed||(solar&&custom));
+  el('levelRow').hidden=m!=='light';
+  for(const id of ['latitude','longitude'])el(id).disabled=!(solar&&custom);
+  for(const id of ['beforeSun','afterSun'])el(id).disabled=!solar;
+  for(const id of ['fromTime','toTime'])el(id).disabled=!fixed;
+  el('zone').disabled=el('zoneRow').hidden;
+  el('brightness').textContent=el('level').value;
+  el('lightHint').textContent=({
+    solar:'每天在本机按所选地点计算。无需定位，不向外部服务发送位置。',
+    fixed:'按所选时区每天执行，结束早于开始时跨午夜。',
+    light:'每分钟采光，连续两次达到阈值时开启。持续变暗 5 分钟后待机。',
+    always:'全天监测，不受时间和画面亮度影响。'
+  })[m];
+  previewPlan();
+}
+function passwordHint(){
+  const remember=el('remember').checked;
+  el('forgetPassword').hidden=!hasSavedPassword;
+  el('password').placeholder=hasSavedPassword&&remember?'已加密保存，留空沿用':mounted?'留空使用挂载密码':'请输入设备密码';
+  el('secretHint').textContent=remember?
+    (hasSavedPassword?'留空沿用，输入新密码并保存可更新。修改设备地址、路径或账号需重新输入。':'保存设置或开始监测时加密保存。密码不会回填到网页。'):
+    (mounted?'留空使用已挂载的密码，请先保存连接信息。':hasSavedPassword?'取消后点击保存设置会移除已存密码。':'密码仅用于本次连接。');
+  el('autostart').disabled=!remember&&!mounted;
+  if(!remember&&mounted===false)el('autostart').checked=false;
+}
 function loadConfig(saved){
   el('config').reset();
   el('password').value='';
-  el('autostart').checked=false;
+  hasSavedPassword=false;mounted=null;
+  el('remember').checked=saved.remember??true;
+  el('autostart').checked=!!saved.autostart;
   for(const key of ['host','port','user','path','level'])if(key in saved)el(key).value=saved[key];
-  for(const key of ['light','autostart'])if(key in saved)el(key).checked=saved[key];
-  brightness();
+  const plan=saved.schedule||{};
+  el('planMode').value=plan.mode||('light' in saved?(saved.light?'light':'always'):'solar');
+  el('city').value=plan.city||(plan.lat!=null?'custom':'');
+  el('latitude').value=plan.lat??'';
+  el('longitude').value=plan.lon??'';
+  el('beforeSun').value=plan.before??30;
+  el('afterSun').value=plan.after??30;
+  el('fromTime').value=plan.start||'06:00';
+  el('toTime').value=plan.end||'18:00';
+  el('zone').value=plan.zone||zoneDefault();
+  passwordHint();
+  updatePlan();
 }
 async function switchDevice(id){
   if(pending||aiPending||!devices.some(d=>d.id===id&&!d.archived))return;
@@ -185,11 +268,6 @@ async function request(url,body) {
   if(!response.ok)throw Error(result.error||'请求失败，请检查服务状态。');
   return result;
 }
-function brightness(){
-  el('levelRow').hidden=!el('light').checked;
-  el('brightness').textContent=el('level').value;
-  el('lightHint').textContent=el('light').checked?'每分钟采光，连续两次达到阈值时开启。持续变暗 5 分钟后待机。':'全天监测，不受画面亮度影响。';
-}
 function message(text,error=false){
   el('message').textContent=text;
   el('message').classList.toggle('error',error);
@@ -204,22 +282,22 @@ function controls(state){
   el('connection').disabled=busy||pending;
   for(const key of ['save','test','forget','models'])el(key).disabled=busy||pending;
   el('forget').hidden=!state.saved;
-  el('autoRow').hidden=!state.secret;
+  mounted=state.secret;hasSavedPassword=!!state.hasPassword;passwordHint();
   el('removeCamera').disabled=busy||pending;
-  el('secretHint').textContent=state.secret?'使用已挂载的设备密码时，请先保存设置并留空密码。':'保存地址、路径、账号和监测选项。密码仅用于本次连接。';
+
   el('preview').textContent=mode==='start'?(hideMonitor?'显示画面':'隐藏画面'):mode==='preview'?'停止预览':'实时预览';
   el('preview').disabled=pending||(busy&&mode!=='preview'&&mode!=='start');
   el('start').textContent=mode==='start'?'停止并保存':mode==='stopping'?'正在停止…':'开始监测';
   el('start').disabled=pending||(busy&&mode!=='start')||!state.ready;
   el('start').classList.toggle('danger',mode==='start');
   const connected=state.frame&&mode==='idle';
-  el('badge').lastElementChild.textContent=state.error?'操作失败':connected?'已连接':mode==='start'&&state.note.startsWith('待机')?'光线待机':labels[mode];
+  el('badge').lastElementChild.textContent=state.error?'操作失败':connected?'已连接':mode==='start'&&state.note.startsWith('待机')?(state.scheduled?'定时待机':'光线待机'):labels[mode];
   el('badge').classList.toggle('on',Boolean(busy||connected));
   el('models').hidden=state.ready;
   el('model').textContent=state.ready?'● 本地模型已就绪':mode==='models'?'正在下载…':'需要模型';
   el('journal').textContent=state.journal;
   el('waiting').textContent=mode==='start'?
-    (hideMonitor?'已隐藏画面，监测不受影响':state.note.startsWith('待机')?'光线待机中，恢复监测后显示画面':'正在等待监测画面…'):
+    (hideMonitor?'已隐藏画面，监测不受影响':state.note.startsWith('待机')?'待机中，恢复监测后显示画面':'正在等待监测画面…'):
     busy?'正在等待摄像头画面…':'测试连接后，画面会显示在这里';
   const id=hideMonitor?0:state.frame;
   if(!id)clearImage();
@@ -297,9 +375,17 @@ async function act(action){
   if(['test','save','preview','start'].includes(action)){
     if(!el('config').reportValidity())return;
     Object.assign(body,{host:el('host').value,port:+el('port').value,path:el('path').value,user:el('user').value,
-        light:el('light').checked,level:+el('level').value,autostart:el('autostart').checked});
-    if(action!=='save')body.password=el('password').value;
+        light:el('planMode').value==='light',level:+el('level').value,autostart:el('autostart').checked,
+        remember:el('remember').checked});
+    if(action==='save'||action==='start'){
+      body.schedule=scheduleInfo();
+      if(body.schedule.mode==='solar'&&!body.schedule.city&&(body.schedule.lat==null||body.schedule.lon==null)){
+        message('请先选择摄像头所在城市，或填写经纬度。',true);notice='location';el('city').focus();return;
+      }
+    }
+    if(action!=='save'||body.remember)body.password=el('password').value;
   }
+  if(action==='forget_password'&&!confirm('清除当前摄像头已加密保存的密码？同时关闭服务启动后自动监测。'))return;
   if(action==='forget'&&!confirm('清除保存在本机的摄像头设置？已有录像会保留。'))return;
   pending=true;notice='';
   ++pollId;
@@ -308,7 +394,11 @@ async function act(action){
   if(innerWidth<781&&['preview','test','start'].includes(action))el('message').scrollIntoView({block:'center',behavior:'smooth'});
   try{
     const state=await request('/api/control',body);
-    if(action==='forget'){el('config').reset();el('password').value='';brightness();}
+    if(action==='forget')loadConfig({});
+    if(action==='forget_password'){
+      el('password').value='';el('remember').checked=false;el('autostart').checked=false;
+    }
+    if(action==='save'&&state.hasPassword)el('password').value='';
     if(['start','stop','forget'].includes(action))el('password').value='';
     if(action==='logout'){location.reload();return;}
     pending=false;if(!isAI())controls(state);refreshDevices();
@@ -328,7 +418,11 @@ async function init(){
     el('enter').textContent=first?'创建密码并继续':'登录';
     return;
   }
-  const [saved,initial]=await Promise.all([request('/api/settings'),request('/api/cameras')]);
+  const [saved,initial,presets]=await Promise.all([request('/api/settings'),request('/api/cameras'),request('/api/cities')]);
+  cities=presets;
+  for(const name of Object.keys(cities))el('city').add(new Option(name,name));
+  const zones=Intl.supportedValuesOf?.('timeZone')||[];
+  for(const tz of new Set(['UTC','Asia/Shanghai',...zones]))el('zoneList').append(new Option(tz,tz));
   renderDevices(initial.cameras);
   loadConfig(saved);
   el('logout').hidden=!gate.login;
@@ -337,6 +431,7 @@ async function init(){
   window.onhashchange=showPage;
   showPage();
   setInterval(refreshDevices,3000);
+  setInterval(()=>{if(!isAI())previewPlan()},60000);
   setInterval(()=>{if(isAI())aiRequest()},3000);
 }
 el('addCamera').onclick=()=>editDevice('add');
@@ -366,6 +461,16 @@ el('preview').onclick=()=>{
   refresh();
 };
 el('start').onclick=()=>act(mode==='start'?'stop':'start');
-el('level').oninput=el('light').onchange=brightness;
+el('forgetPassword').onclick=()=>act('forget_password');
+el('remember').onchange=passwordHint;
+el('level').oninput=el('planMode').onchange=updatePlan;
+el('city').onchange=()=>{
+  const city=cities[el('city').value];
+  if(city){
+    el('latitude').value=city[0];el('longitude').value=city[1];el('zone').value=city[2]||'Asia/Shanghai';
+  }
+  updatePlan();
+};
+for(const id of ['beforeSun','afterSun','fromTime','toTime','latitude','longitude','zone'])el(id).oninput=previewPlan;
 el('config').oninput=()=>{notice='';};
 init().catch(()=>{el('loading').hidden=false;el('loading').textContent='无法连接控制台，请确认访问地址与服务配置一致。';});

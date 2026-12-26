@@ -80,6 +80,7 @@ class Fleet:
                         mode=status["mode"],
                         error=status["error"],
                         saved=status["saved"],
+                        standby=status["standby"],
                         recording=status["note"].startswith("录像中"),
                     )
                 rows.append(item)

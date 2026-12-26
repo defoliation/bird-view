@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="584" height="26" viewBox="0 0 584 26" role="img" aria-labelledby="label">
-  <title id="label">BirdView 0.1.5 · Windows x64 · Docker amd64 · Python 3.12+ · AGPL-3.0-only</title>
+  <title id="label">BirdView 0.1.6 · Windows x64 · Docker amd64 · Python 3.12+ · AGPL-3.0-only</title>
   <g font-family="Verdana, sans-serif" font-size="12" font-weight="600" text-anchor="middle" fill="#ffffff">
     <rect width="95" height="26" rx="6" fill="#17624f"/>
-    <text x="47.5" y="17.5">v0.1.5</text>
+    <text x="47.5" y="17.5">v0.1.6</text>
     <rect x="102" width="108" height="26" rx="6" fill="#285375"/>
     <text x="156" y="17.5">Windows x64</text>
     <rect x="217" width="120" height="26" rx="6" fill="#246986"/>

@@ -1,4 +1,4 @@
-"""Build the stream URL in memory only. No persisted passwords or raw AV errors."""
+"""Build the stream URL in memory only. Keep credentials out of logs and error messages."""
 
 import ipaddress
 import re

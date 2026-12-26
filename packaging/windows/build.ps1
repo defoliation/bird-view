@@ -44,6 +44,7 @@ Assert-BirdBuildSuccess
 $params = @('--windowed','--onedir','--noupx','--name','BirdView','--icon',$icon,
     '--distpath',(Join-Path $build 'dist'),'--workpath',(Join-Path $build 'work'),'--specpath',$build,
     '--add-data',($notices+';licenses'),
+    '--collect-data','tzdata','--exclude-module','cryptography',
     '--collect-data','birdview','--collect-binaries','onnxruntime','--collect-binaries','av',
     '--add-data',($icon+';.'),'--add-data',((Join-Path $root 'LICENSE')+';.'),
     '--add-data',((Join-Path $root 'THIRD_PARTY_NOTICES.md')+';.'),

@@ -13,6 +13,7 @@ services:
       TZ: "${TZ:-Asia/Shanghai}"
     volumes:
       - birdview-data:/data
+      - birdview-keys:/keys
     cap_drop:
       - ALL
     security_opt:
@@ -22,3 +23,4 @@ services:
       - /tmp
 volumes:
   birdview-data:
+  birdview-keys:

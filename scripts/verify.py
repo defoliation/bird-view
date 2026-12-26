@@ -24,6 +24,7 @@ def main():
             "PYTHONUTF8": "1",
             "ORT_DISABLE_TELEMETRY": "1",
             "BIRDVIEW_HOME": str(Path(tmp) / "library"),
+            "BIRDVIEW_KEY_DIR": str(Path(tmp) / "keys"),
             "PYTHONPATH": str(ROOT / "src"),
         }
         for key in ("BIRDVIEW_WEIGHTS", "BIRDVIEW_CAMERA_PASSWORD_FILE", "BIRDVIEW_ORIGIN"):

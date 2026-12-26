@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "birdview-journal"
-version = "0.1.5"
+version = "0.1.6"
 description = "Local-first RTSP bird recorder and field journal"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -16,6 +16,9 @@ dependencies = [
     "onnxruntime>=1.32,<2",
     "opencv-python-headless>=4.10,<6",
     "Pillow>=11,<14",
+    "astral>=3.2,<4",
+    "tzdata>=2025.1",
+    "cryptography>=46,<52; sys_platform != 'win32'",
 ]
 
 [project.scripts]

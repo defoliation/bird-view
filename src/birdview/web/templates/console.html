@@ -46,13 +46,32 @@
 <label>取流路径<input id="path" required value="/stream1" list="presets" spellcheck="false" autocomplete="off" maxlength="512"></label>
 <datalist id="presets"><option value="/stream1">常用主码流</option><option value="/stream2">常用子码流</option><option value="/Streaming/Channels/101">通道 1 主码流</option><option value="/cam/realmonitor?channel=1&amp;subtype=0">通道 1 主码流</option></datalist>
 <div class="pair"><label>设备账号<input id="user" placeholder="可选" maxlength="128" autocomplete="off"></label>
-<label>设备密码<input id="password" type="password" maxlength="512" placeholder="仅本次连接" autocomplete="off"></label></div>
-<p class="hint" id="secretHint">保存地址、路径、账号和监测选项。密码仅用于本次连接。</p>
+<label>设备密码<input id="password" type="password" maxlength="512" placeholder="首次连接时填写" autocomplete="off"></label></div>
+<div class="row rememberLine"><label><input type="checkbox" id="remember" checked> 加密记住密码</label>
+<button type="button" id="forgetPassword" class="link" hidden>清除已存密码</button></div>
+<p class="hint" id="secretHint">保存设置或开始监测时加密保存，密码不会回填到网页。</p>
 <hr>
-<div class="row title"><h2>按光线启停</h2><label class="toggle"><input type="checkbox" id="light" checked aria-label="按光线启停"><span></span></label></div>
-<div id="levelRow"><div class="row"><label for="level">开启亮度</label><output id="brightness" for="level">65</output></div><input type="range" min="9" max="255" value="65" id="level" aria-label="开启亮度"></div>
+<div class="row title"><h2>定时启停</h2><select id="planMode" aria-label="监测模式">
+<option value="solar">日出日落</option><option value="fixed">固定时段</option><option value="light">按光线启停</option><option value="always">全天监测</option></select></div>
+<div id="solarPanel">
+<label class="planField">摄像头所在城市<select id="city"><option value="">请选择城市</option><option value="custom">自定义经纬度</option></select></label>
+<div class="pair" id="coords" hidden>
+<label>纬度（北为正）<input type="number" step="any" min="-90" max="90" id="latitude" placeholder="−90 至 90"></label>
+<label>经度（东为正）<input type="number" step="any" min="-180" max="180" id="longitude" placeholder="−180 至 180"></label>
+</div>
+<div class="pair"><label>日出前（分钟）<input id="beforeSun" type="number" min="0" max="180" value="30"></label>
+<label>日落后（分钟）<input id="afterSun" type="number" min="0" max="180" value="30"></label></div>
+</div>
+<div class="pair" id="clockPanel" hidden>
+<label>开始时间<input id="fromTime" type="time" value="06:00"></label>
+<label>结束时间<input id="toTime" type="time" value="18:00"></label>
+</div>
+<label class="planField" id="zoneRow" hidden>时区<input id="zone" maxlength="80" list="zoneList" placeholder="Asia/Shanghai" autocomplete="off"></label>
+<datalist id="zoneList"></datalist>
+<div id="levelRow" hidden><div class="row"><label for="level">开启亮度</label><output id="brightness" for="level">65</output></div><input type="range" min="9" max="255" value="65" id="level" aria-label="开启亮度"></div>
 <p class="hint" id="lightHint"></p>
-<label id="autoRow" hidden><input type="checkbox" id="autostart"> 容器重启后自动监测</label>
+<p id="planSummary" role="status" aria-live="polite"></p>
+<label id="autoRow"><input type="checkbox" id="autostart"> 服务启动后自动按计划监测</label>
 </fieldset>
 <div class="pair actions">
 <button type="button" id="save">保存设置</button><button class="primary" id="test">测试连接</button>
@@ -91,7 +110,7 @@
 <div id="message" role="status" aria-live="polite"></div>
 </section>
 <section class="card monitor">
-<div class="row title"><div><h2>自动录像</h2><p>确认停留后，画面可辅助追踪最多 60 秒。保留出现前和离开后各约 10 秒。</p></div><button id="start" class="primary">开始监测</button></div>
+<div class="row title"><div><h2>自动录像</h2><p>确认停留后开始录像。时段结束会保存录像并暂停取流，服务保持运行。</p></div><button id="start" class="primary">开始监测</button></div>
 <div class="row meta"><span id="model"></span><button id="models" class="link" hidden>下载模型 · 95 MiB</button><span id="journal"></span></div>
 </section>
 </div>
