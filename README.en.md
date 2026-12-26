@@ -10,20 +10,18 @@
 
 ## Get started
 
-> This branch contains the 0.1.6 development version. Scheduled monitoring and encrypted device passwords require the new source. The published 0.1.5 packages linked below lack these features.
-
-[Download BirdView 0.1.5 for Windows or Docker](https://github.com/defoliation/bird-view/releases/tag/v0.1.5). Verify the checksums in `SHA256SUMS.txt` before installation. Monitor multiple cameras in one console. Separate instances must have their own ports and data directories.
+[Download BirdView 0.1.6 for Windows or Docker](https://github.com/defoliation/bird-view/releases/tag/v0.1.6). Verify the checksums in `SHA256SUMS.txt` before installation. Monitor multiple cameras in one console. Separate instances must have their own ports and data directories.
 
 ### Windows
 
-Run `BirdView-Setup-0.1.5-x64.exe`. This unsigned preview includes the models and runtime. Open BirdView and leave the small launcher window running. You can minimize it or close the browser without stopping monitoring.
+Run `BirdView-Setup-0.1.6-x64.exe`. This unsigned preview includes the models and runtime. Open BirdView and leave the small launcher window running. You can minimize it or close the browser without stopping monitoring.
 
 ### Docker
 
 For the offline Linux amd64 package, run these commands in the `Docker` folder containing the image and companion Compose file.
 
 ~~~sh
-docker load -i BirdView-Docker-0.1.5-linux-amd64.tar
+docker load -i BirdView-Docker-0.1.6-linux-amd64.tar
 docker compose up -d
 ~~~
 

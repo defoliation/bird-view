@@ -14,17 +14,15 @@
 
 ## 从这里开始
 
-> 本分支为 0.1.6 开发版。定时启停和加密记住密码可通过源码使用。下方已发布的 0.1.5 下载包不含这两项功能。
-
-**[下载 BirdView 0.1.5](https://github.com/defoliation/bird-view/releases/tag/v0.1.5)**　安装包和离线镜像均包含两个本地模型。只有源码时可[用 Docker 构建](#docker)或[直接运行 Python](#开发者从源码启动)。
+**[下载 BirdView 0.1.6](https://github.com/defoliation/bird-view/releases/tag/v0.1.6)**　安装包和离线镜像均包含两个本地模型。只有源码时可[用 Docker 构建](#docker)或[直接运行 Python](#开发者从源码启动)。
 
 | 使用环境 | 要找的文件 | 第一步 |
 | --- | --- | --- |
-| Windows 电脑 | [BirdView-Setup-0.1.5-x64.exe](https://github.com/defoliation/bird-view/releases/download/v0.1.5/BirdView-Setup-0.1.5-x64.exe) | [双击安装](#windows)，打开「窗台来客」 |
-| Linux 主机或 NAS（amd64） | [BirdView-Docker-0.1.5-linux-amd64.tar](https://github.com/defoliation/bird-view/releases/download/v0.1.5/BirdView-Docker-0.1.5-linux-amd64.tar) 和配套的 [compose.yaml](https://github.com/defoliation/bird-view/releases/download/v0.1.5/compose.yaml) | [导入离线镜像](#docker) |
-| 开发和二次开发 | [BirdView-Source-0.1.5.zip](https://github.com/defoliation/bird-view/releases/download/v0.1.5/BirdView-Source-0.1.5.zip) 或本仓库 | [准备开发环境](CONTRIBUTING.md) |
+| Windows 电脑 | [BirdView-Setup-0.1.6-x64.exe](https://github.com/defoliation/bird-view/releases/download/v0.1.6/BirdView-Setup-0.1.6-x64.exe) | [双击安装](#windows)，打开「窗台来客」 |
+| Linux 主机或 NAS（amd64） | [BirdView-Docker-0.1.6-linux-amd64.tar](https://github.com/defoliation/bird-view/releases/download/v0.1.6/BirdView-Docker-0.1.6-linux-amd64.tar) 和配套的 [compose.yaml](https://github.com/defoliation/bird-view/releases/download/v0.1.6/compose.yaml) | [导入离线镜像](#docker) |
+| 开发和二次开发 | [BirdView-Source-0.1.6.zip](https://github.com/defoliation/bird-view/releases/download/v0.1.6/BirdView-Source-0.1.6.zip) 或本仓库 | [准备开发环境](CONTRIBUTING.md) |
 
-Windows 安装程序尚未签名，请从本仓库下载并核对 [SHA256SUMS.txt](https://github.com/defoliation/bird-view/releases/download/v0.1.5/SHA256SUMS.txt)。每个实例可同时监测多台摄像头。不同实例请分配独立的数据目录、端口和卷。
+Windows 安装程序尚未签名，请从本仓库下载并核对 [SHA256SUMS.txt](https://github.com/defoliation/bird-view/releases/download/v0.1.6/SHA256SUMS.txt)。每个实例可同时监测多台摄像头。不同实例请分配独立的数据目录、端口和卷。
 
 ### Windows
 
@@ -35,7 +33,7 @@ Windows 安装程序尚未签名，请从本仓库下载并核对 [SHA256SUMS.tx
 在离线包的 `Docker` 目录执行以下命令。
 
 ~~~sh
-docker load -i BirdView-Docker-0.1.5-linux-amd64.tar
+docker load -i BirdView-Docker-0.1.6-linux-amd64.tar
 docker compose up -d
 ~~~
 
